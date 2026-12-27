@@ -17,12 +17,15 @@ class SchmuAudiobookCardWrapper extends CardWrapper<AudiobookCardConfig> {
     hass: HomeAssistant | null
   ) => {
     if (!hass || !prevHass || !this.config) return true;
-    return getPlayerIds(this.config).some(id =>
-      getDidMediaPlayerUpdate(
-        prevHass.states[id] as MediaPlayerEntity,
-        hass.states[id] as MediaPlayerEntity
-      )
-    );
+    return getPlayerIds(this.config).some(id => {
+      const prev = prevHass.states[id] as MediaPlayerEntity;
+      const next = hass.states[id] as MediaPlayerEntity;
+      return (
+        prev?.attributes.media_content_id !==
+          next?.attributes.media_content_id ||
+        getDidMediaPlayerUpdate(prev, next)
+      );
+    });
   };
 
   setConfig(config: AudiobookCardConfig) {
@@ -36,7 +39,11 @@ class SchmuAudiobookCardWrapper extends CardWrapper<AudiobookCardConfig> {
     const mediaPlayers = Object.keys(hass.states).filter(entity =>
       entity.startsWith("media_player.")
     );
-    return { entity_id: mediaPlayers[0] ?? "" };
+    // Only Music Assistant's own players accept its play_media action
+    const massPlayer = mediaPlayers.find(
+      id => hass.states[id].attributes.mass_player_type
+    );
+    return { entity_id: massPlayer ?? mediaPlayers[0] ?? "" };
   }
 }
 

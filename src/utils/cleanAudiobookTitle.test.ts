@@ -41,6 +41,40 @@ describe("cleanAudiobookTitle", () => {
     });
   });
 
+  it.each([
+    [
+      "Calling on Dragons - The Enchanted Forest Chronicles, Book 3",
+      "Calling on Dragons",
+      "The Enchanted Forest Chronicles, Book 3",
+    ],
+    [
+      "The Magic Marks the Spot - League of Pirates Series, Book 1 | League of Pirates Series, Book 1",
+      "The Magic Marks the Spot",
+      "League of Pirates Series, Book 1",
+    ],
+    [
+      "How to Train Your Dragon Collection: How to Train Your Dragon, Books 1-3 (Unabridged)",
+      "How to Train Your Dragon Collection",
+      "How to Train Your Dragon, Books 1-3",
+    ],
+    [
+      "Harry Potter and the Goblet of Fire, Book 4 (Unabridged)",
+      "Harry Potter and the Goblet of Fire",
+      "Book 4",
+    ],
+  ])("strips the series tail from %s", (raw, title, seriesLabel) => {
+    expect(cleanAudiobookTitle(raw)).toMatchObject({ title, seriesLabel });
+  });
+
+  it("treats binaural as an edition", () => {
+    expect(
+      cleanAudiobookTitle("Harry Potter and the Half-Blood Prince (Binaural)")
+    ).toEqual({
+      title: "Harry Potter and the Half-Blood Prince",
+      edition: "Binaural",
+    });
+  });
+
   it("leaves plain titles alone", () => {
     expect(cleanAudiobookTitle("Charlotte's Web")).toEqual({
       title: "Charlotte's Web",

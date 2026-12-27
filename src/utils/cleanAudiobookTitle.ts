@@ -7,9 +7,14 @@ export type CleanedAudiobookTitle = {
 };
 
 const EDITION_RE =
-  /\s*[([]\s*((?:unabridged|abridged|full[- ]cast|dramatized|audible|movie tie-in)[^)\]]*)[)\]]/gi;
+  /\s*[([]\s*((?:unabridged|abridged|full[- ]cast|dramatized|audible|binaural|movie tie-in)[^)\]]*)[)\]]/gi;
 const PIPE_SERIES_RE = /\s*\|\s*(#\s*\d+|[^|]*,\s*book\s*\d+|book\s*\d+)\s*$/i;
 const PIPE_TAIL_RE = /\s*\|\s*[^|]+$/;
+/** " - Some Series, Book 3" or ": Some Series, Books 1-3" */
+const NAMED_SERIES_TAIL_RE =
+  /(?:\s+-\s+|:\s+)([^:|]+,\s*books?\s*\d+(?:\s*-\s*\d+)?)\s*$/i;
+/** ", Book 3" */
+const BOOK_TAIL_RE = /,\s*(book\s*\d+)\s*$/i;
 
 /**
  * Tidies audiobook titles coming out of Music Assistant, e.g.
@@ -32,6 +37,14 @@ export const cleanAudiobookTitle = (raw: string): CleanedAudiobookTitle => {
     title = title.replace(PIPE_SERIES_RE, "");
   } else {
     title = title.replace(PIPE_TAIL_RE, "");
+  }
+
+  for (const tail of [NAMED_SERIES_TAIL_RE, BOOK_TAIL_RE]) {
+    const match = title.match(tail);
+    if (match) {
+      seriesLabel = seriesLabel ?? match[1].trim();
+      title = title.replace(tail, "");
+    }
   }
 
   title = title.replace(/\s{2,}/g, " ").trim();

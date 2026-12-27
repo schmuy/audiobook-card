@@ -5,6 +5,7 @@ import { AudiobookItem, AudiobookShelf } from "./types";
 
 const useMaConfigEntryId = () => {
   const [entryId, setEntryId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     getHass()
       .callApi<{ domain: string; state: string; entry_id: string }[]>(
@@ -16,10 +17,14 @@ const useMaConfigEntryId = () => {
           e => e.domain === "music_assistant" && e.state === "loaded"
         );
         if (entry) setEntryId(entry.entry_id);
+        else setError("Music Assistant is not set up or not running");
       })
-      .catch(e => console.error("Could not find Music Assistant entry", e));
+      .catch(e => {
+        console.error("Could not find Music Assistant entry", e);
+        setError("could not look up Music Assistant");
+      });
   }, []);
-  return entryId;
+  return { entryId, error };
 };
 
 const shelfQuery = (
@@ -38,7 +43,7 @@ const shelfQuery = (
 };
 
 export const useAudiobookLibrary = (shelf: AudiobookShelf, search: string) => {
-  const configEntryId = useMaConfigEntryId();
+  const { entryId: configEntryId, error: entryError } = useMaConfigEntryId();
 
   const message = useMemo(
     () =>
@@ -65,7 +70,11 @@ export const useAudiobookLibrary = (shelf: AudiobookShelf, search: string) => {
   }>(message, { enabled: !!message, staleTime: 60000 });
 
   return useMemo(
-    () => ({ items: data?.items ?? [], loading, error }),
-    [data, loading, error]
+    () => ({
+      items: data?.items ?? [],
+      loading: loading || (!configEntryId && !entryError),
+      error: entryError ?? error,
+    }),
+    [data, loading, error, configEntryId, entryError]
   );
 };

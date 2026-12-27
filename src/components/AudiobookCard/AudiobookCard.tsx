@@ -1,13 +1,22 @@
 import { css } from "@emotion/react";
 import { useContext, useMemo, useState } from "preact/hooks";
-import { useDebounce } from "@uidotdev/usehooks";
-import { Chip, Icon, IconButton, Input, Spinner, usePlayer } from "@components";
+import { useDebounce, useMeasure } from "@uidotdev/usehooks";
+import { Chip, IconButton, Input, Spinner } from "@components";
 import { CardContext } from "@components/CardContext";
 import { theme } from "@constants";
-import { AudiobookCardConfig } from "@types";
-import { cleanAudiobookTitle, getHass } from "@utils";
-import { AudiobookItem, AudiobookShelf } from "./types";
+import { AudiobookCardConfig, MediaPlayerEntity } from "@types";
+import { cleanAudiobookTitle, getHass, groupAudiobookSeries } from "@utils";
+import { AudiobookTile, AudiobookTileProps } from "./AudiobookTile";
+import { AudiobookDetail } from "./AudiobookDetail";
+import { PlayerPicker } from "./PlayerPicker";
+import {
+  AudiobookItem,
+  AudiobookSelection,
+  AudiobookShelf,
+  AudiobookView,
+} from "./types";
 import { useAudiobookLibrary } from "./useAudiobookLibrary";
+import { useTargetPlayer } from "./useTargetPlayer";
 
 const shelves: { id: AudiobookShelf; label: string; icon: string }[] = [
   { id: "all", label: "All", icon: "mdi:book-multiple" },
@@ -16,9 +25,16 @@ const shelves: { id: AudiobookShelf; label: string; icon: string }[] = [
   { id: "most_played", label: "Most played", icon: "mdi:trophy" },
 ];
 
+const views: { id: AudiobookView; label: string }[] = [
+  { id: "books", label: "Books" },
+  { id: "series", label: "Series" },
+];
+
+const WIDE_CARD_WIDTH = 600;
+
 const styles = {
+  card: css({ height: "100%", overflow: "hidden" }),
   root: css({
-    containerType: "inline-size",
     display: "flex",
     flexDirection: "column",
     gap: 12,
@@ -27,95 +43,95 @@ const styles = {
     boxSizing: "border-box",
     color: theme.colors.onCard,
   }),
-  header: css({ display: "flex", gap: 8, alignItems: "center" }),
+  search: css({ flexShrink: 0, "& input": { minHeight: 44 } }),
+  tabs: css({ display: "flex", gap: 8, flexShrink: 0 }),
+  tab: css({
+    flex: 1,
+    minHeight: 44,
+    background: "none",
+    border: "none",
+    borderBottom: `2px solid ${theme.colors.onCardDivider}`,
+    color: theme.colors.onCardMuted,
+    font: "inherit",
+    fontWeight: 600,
+    cursor: "pointer",
+  }),
+  tabSelected: css({
+    color: theme.colors.onCard,
+    borderBottomColor: "currentColor",
+  }),
   chips: css({ display: "flex", overflowX: "auto", flexShrink: 0 }),
+  chip: css({ height: 44, borderRadius: 22, flexShrink: 0 }),
+  seriesHeader: css({
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+    flexShrink: 0,
+    fontWeight: 600,
+  }),
+  touchTarget: css({ minWidth: 44, minHeight: 44, flexShrink: 0 }),
   grid: css({
     flex: 1,
     minHeight: 0,
     display: "grid",
     gap: 12,
-    gridTemplateColumns: "repeat(3, 1fr)",
-    gridAutoRows: "1fr",
-    "@container (min-width: 600px)": { gridTemplateColumns: "repeat(4, 1fr)" },
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gridTemplateRows: "repeat(2, minmax(0, 1fr))",
+    gridAutoRows: "minmax(0, 1fr)",
   }),
-  tile: css({
-    display: "flex",
-    flexDirection: "column",
-    gap: 4,
-    minWidth: 0,
-    minHeight: 0,
-    background: "none",
-    border: "none",
-    padding: 0,
-    color: "inherit",
-    textAlign: "left",
-    cursor: "pointer",
-  }),
-  cover: css({
-    position: "relative",
+  gridWide: css({ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }),
+  message: css({
     flex: 1,
-    minHeight: 0,
-    borderRadius: 8,
-    overflow: "hidden",
-    backgroundColor: theme.colors.onCardDivider,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    "& img": { width: "100%", height: "100%", objectFit: "cover" },
-  }),
-  fallbackTitle: css({
-    padding: 8,
-    fontSize: 13,
-    fontWeight: 600,
-    textAlign: "center",
-    overflow: "hidden",
-  }),
-  rank: css({
-    position: "absolute",
-    top: 4,
-    left: 4,
-    minWidth: 20,
-    padding: "0 6px",
-    borderRadius: 10,
-    background: "rgba(0,0,0,0.65)",
-    color: "#fff",
-    fontSize: 12,
-    lineHeight: "20px",
+    minHeight: 120,
     textAlign: "center",
   }),
-  heart: css({ position: "absolute", top: 4, right: 4, color: "#f2b04c" }),
-  tileTitle: css({
-    fontSize: 13,
-    lineHeight: "16px",
-    overflow: "hidden",
-    display: "-webkit-box",
-    WebkitLineClamp: 2,
-    WebkitBoxOrient: "vertical",
+  footer: css({
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
   }),
-  footer: css({ display: "flex", alignItems: "center", gap: 8 }),
   muted: css({ color: theme.colors.onCardMuted, fontSize: 13 }),
-  select: css({
-    flex: 1,
-    minWidth: 0,
-    background: "var(--secondary-background-color)",
-    color: "inherit",
-    border: "none",
-    borderRadius: 6,
-    padding: "6px 8px",
-  }),
 };
+
+type Tile = AudiobookTileProps & { key: string };
+
+/** "Unabridged" is the norm here, so only unusual editions are worth a label */
+const getEditionLabel = (edition?: string) =>
+  edition
+    ?.split(", ")
+    .filter(e => !/^unabridged$/i.test(e))
+    .join(", ");
 
 export const AudiobookCard = () => {
   const { config } = useContext(CardContext) as { config: AudiobookCardConfig };
-  const player = usePlayer();
+  const [sizeRef, { width }] = useMeasure<HTMLDivElement>();
+  const [view, setView] = useState<AudiobookView>("books");
   const [shelf, setShelf] = useState<AudiobookShelf>("all");
+  const [openSeries, setOpenSeries] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
-  const [targetPlayer, setTargetPlayer] = useState(config.entity_id);
+  const [selection, setSelection] = useState<AudiobookSelection | null>(null);
   const search = useDebounce(query, 400);
-  const pageSize = config.page_size ?? 8;
+  const isWide = (width ?? 0) >= WIDE_CARD_WIDTH;
+  const pageSize = config.page_size ?? (isWide ? 8 : 6);
+  const isSeriesView = view === "series";
 
-  const { items, loading, error } = useAudiobookLibrary(shelf, search);
+  // Series are worked out from the whole library, then filtered here
+  const { items, loading, error } = useAudiobookLibrary(
+    isSeriesView ? "all" : shelf,
+    isSeriesView ? "" : search
+  );
+
+  const allSeries = useMemo(
+    () => (isSeriesView ? groupAudiobookSeries(items, config.series) : []),
+    [isSeriesView, items, config.series]
+  );
+  const currentSeries = allSeries.find(s => s.name === openSeries);
 
   const players = useMemo(
     () =>
@@ -127,91 +143,191 @@ export const AudiobookCard = () => {
     [config.players, config.entity_id]
   );
 
-  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+  const playerIds = useMemo(() => players.map(p => p.entity), [players]);
+  const [targetPlayer, setTargetPlayer] = useTargetPlayer(
+    playerIds,
+    config.entity_id
+  );
+  const player = getHass().states[targetPlayer] as
+    | MediaPlayerEntity
+    | undefined;
+
+  const toBookTile = (
+    item: AudiobookItem,
+    badge?: string,
+    series?: string
+  ): Tile => {
+    const { title, edition } = cleanAudiobookTitle(item.name);
+    return {
+      key: item.uri,
+      title,
+      subtitle: getEditionLabel(edition),
+      image: item.image,
+      favorite: !!item.favorite,
+      badge,
+      onClick: () => setSelection({ book: item, series }),
+    };
+  };
+
+  const getTiles = (): Tile[] => {
+    if (!isSeriesView) {
+      return items.map((item, index) =>
+        toBookTile(item, shelf === "most_played" ? `#${index + 1}` : undefined)
+      );
+    }
+    if (currentSeries) {
+      return currentSeries.entries.map(({ book, number }) =>
+        toBookTile(
+          book,
+          number !== undefined ? String(number) : undefined,
+          number !== undefined
+            ? `${currentSeries.name}, book ${number}`
+            : currentSeries.name
+        )
+      );
+    }
+    const needle = search.trim().toLowerCase();
+    return allSeries
+      .filter(
+        s =>
+          !needle ||
+          s.name.toLowerCase().includes(needle) ||
+          s.entries.some(e => e.book.name.toLowerCase().includes(needle))
+      )
+      .map(s => ({
+        key: s.name,
+        title: s.name,
+        subtitle: `${s.entries.length} books`,
+        image: s.entries.find(e => e.book.image)?.book.image ?? null,
+        onClick: () => {
+          setOpenSeries(s.name);
+          setPage(0);
+        },
+      }));
+  };
+
+  const tiles = getTiles();
+  const pageCount = Math.max(1, Math.ceil(tiles.length / pageSize));
   const safePage = Math.min(page, pageCount - 1);
-  const visible = items.slice(safePage * pageSize, (safePage + 1) * pageSize);
+  const visible = tiles.slice(safePage * pageSize, (safePage + 1) * pageSize);
 
-  const play = (item: AudiobookItem) =>
-    getHass().callService("music_assistant", "play_media", {
-      entity_id: targetPlayer,
-      media_type: "audiobook",
-      media_id: item.uri,
-      enqueue: "replace",
-    });
+  const renderContent = () => {
+    if (error) {
+      return (
+        <div css={[styles.message, styles.muted]}>
+          Could not load audiobooks: {error}
+        </div>
+      );
+    }
+    if (visible.length === 0) {
+      return (
+        <div css={[styles.message, styles.muted]}>
+          {loading ? (
+            <Spinner />
+          ) : isSeriesView ? (
+            "No series found."
+          ) : (
+            "No audiobooks found."
+          )}
+        </div>
+      );
+    }
+    return (
+      <div css={[styles.grid, isWide && styles.gridWide]}>
+        {visible.map(({ key, ...tile }) => (
+          <AudiobookTile key={key} {...tile} />
+        ))}
+      </div>
+    );
+  };
 
-  const hasRank = shelf === "most_played";
-
-  return (
-    <ha-card>
-      <div css={styles.root}>
-        <div css={styles.header}>
-          <Input
-            placeholder="Search audiobooks"
-            value={query}
-            onChange={value => {
-              setQuery(value);
-              setPage(0);
-            }}
-            loading={loading}
+  if (selection) {
+    return (
+      <ha-card css={styles.card}>
+        <div css={styles.root} ref={sizeRef}>
+          <AudiobookDetail
+            key={selection.book.uri}
+            selection={selection}
+            isWide={isWide}
+            onBack={() => setSelection(null)}
+            players={players}
+            targetPlayer={targetPlayer}
+            onChange={setTargetPlayer}
           />
         </div>
-        <div css={styles.chips}>
-          {shelves.map(s => (
-            <Chip
-              key={s.id}
-              icon={s.icon}
-              invertedColors={shelf !== s.id}
+      </ha-card>
+    );
+  }
+
+  return (
+    <ha-card css={styles.card}>
+      <div css={styles.root} ref={sizeRef}>
+        <Input
+          css={styles.search}
+          placeholder={isSeriesView ? "Search series" : "Search audiobooks"}
+          value={query}
+          onChange={value => {
+            setQuery(value);
+            setOpenSeries(null);
+            setPage(0);
+          }}
+          loading={loading}
+        />
+        <div css={styles.tabs}>
+          {views.map(v => (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={view === v.id}
+              css={[styles.tab, view === v.id && styles.tabSelected]}
               onClick={() => {
-                setShelf(s.id);
+                setView(v.id);
+                setOpenSeries(null);
                 setPage(0);
               }}
             >
-              {s.label}
-            </Chip>
+              {v.label}
+            </button>
           ))}
         </div>
-        {error ? (
-          <div css={styles.muted}>Could not load audiobooks: {error}</div>
-        ) : (
-          <div css={styles.grid}>
-            {visible.map((item, index) => {
-              const { title } = cleanAudiobookTitle(item.name);
-              return (
-                <button
-                  key={item.uri}
-                  type="button"
-                  css={styles.tile}
-                  onClick={() => play(item)}
-                >
-                  <div css={styles.cover}>
-                    {item.image ? (
-                      <img src={item.image} alt="" loading="lazy" />
-                    ) : (
-                      <div css={styles.fallbackTitle}>{title}</div>
-                    )}
-                    {hasRank && (
-                      <span css={styles.rank}>
-                        #{safePage * pageSize + index + 1}
-                      </span>
-                    )}
-                    {item.favorite && (
-                      <span css={styles.heart}>
-                        <Icon icon="mdi:heart" size="x-small" />
-                      </span>
-                    )}
-                  </div>
-                  <div css={styles.tileTitle}>{title}</div>
-                </button>
-              );
-            })}
-            {loading && visible.length === 0 && <Spinner />}
-            {!loading && visible.length === 0 && (
-              <div css={styles.muted}>No audiobooks found.</div>
-            )}
+        {!isSeriesView && (
+          <div css={styles.chips}>
+            {shelves.map(s => (
+              <Chip
+                key={s.id}
+                css={styles.chip}
+                icon={s.icon}
+                invertedColors={shelf !== s.id}
+                onClick={() => {
+                  setShelf(s.id);
+                  setPage(0);
+                }}
+              >
+                {s.label}
+              </Chip>
+            ))}
           </div>
         )}
+        {currentSeries && (
+          <div css={styles.seriesHeader}>
+            <IconButton
+              css={styles.touchTarget}
+              icon="mdi:arrow-left"
+              size="small"
+              aria-label="Back to all series"
+              onClick={() => {
+                setOpenSeries(null);
+                setPage(0);
+              }}
+            />
+            {currentSeries.name}
+          </div>
+        )}
+        {renderContent()}
         <div css={styles.footer}>
           <IconButton
+            css={styles.touchTarget}
+            aria-label="Previous page"
             icon="mdi:chevron-left"
             size="small"
             disabled={safePage === 0}
@@ -221,27 +337,23 @@ export const AudiobookCard = () => {
             {safePage + 1} / {pageCount}
           </span>
           <IconButton
+            css={styles.touchTarget}
+            aria-label="Next page"
             icon="mdi:chevron-right"
             size="small"
             disabled={safePage >= pageCount - 1}
             onClick={() => setPage(safePage + 1)}
           />
-          <select
-            css={styles.select}
+          <PlayerPicker
+            players={players}
             value={targetPlayer}
-            onChange={e => setTargetPlayer(e.currentTarget.value)}
-          >
-            {players.map(p => (
-              <option key={p.entity} value={p.entity}>
-                {p.name ??
-                  getHass().states[p.entity]?.attributes?.friendly_name ??
-                  p.entity}
-              </option>
-            ))}
-          </select>
+            onChange={setTargetPlayer}
+          />
         </div>
-        {player.state === "playing" && (
-          <div css={styles.muted}>Now playing: {player.title}</div>
+        {player?.state === "playing" && (
+          <div css={styles.muted}>
+            Now playing: {player.attributes.media_title}
+          </div>
         )}
       </div>
     </ha-card>
