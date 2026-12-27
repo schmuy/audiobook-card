@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**mediocre-hass-media-player-cards** — Custom Home Assistant Lovelace cards for media player entities. Provides four card types: Standard, Massive, Multi, and Chip Group. Built with Preact + TypeScript, distributed as a single UMD JS bundle via HACS.
+**audiobook-card** — Hard fork of mediocre-hass-media-player-cards that adds an audiobook card (`schmu-audiobook-card`). All custom elements use a `schmu-` prefix so the fork can run next to the original cards. Custom Home Assistant Lovelace cards for media player entities. Provides four card types: Standard, Massive, Multi, and Chip Group. Built with Preact + TypeScript, distributed as a single UMD JS bundle via HACS.
 
 ## Tech Stack
 

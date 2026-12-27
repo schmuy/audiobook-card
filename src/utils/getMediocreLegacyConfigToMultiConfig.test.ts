@@ -3,7 +3,7 @@ import { MediocreMediaPlayerCardConfig } from "@types";
 
 describe("getMediocreLegacyConfigToMediocreMultiConfig", () => {
   const baseConfig: MediocreMediaPlayerCardConfig = {
-    type: "custom:mediocre-media-player-card",
+    type: "custom:schmu-media-player-card",
     entity_id: "media_player.living_room",
     name: "Living Room",
     use_art_colors: true,
@@ -50,7 +50,7 @@ describe("getMediocreLegacyConfigToMediocreMultiConfig", () => {
     const result = getMediocreLegacyConfigToMediocreMultiConfig(baseConfig);
     expect(result).toEqual(
       expect.objectContaining({
-        type: "custom:mediocre-multi-media-player-card",
+        type: "custom:schmu-multi-media-player-card",
         use_art_colors: true,
         disable_player_focus_switching: true,
         entity_id: "media_player.living_room",

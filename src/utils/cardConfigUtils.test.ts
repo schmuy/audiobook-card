@@ -15,8 +15,8 @@ beforeEach(() => {
   jest.resetModules();
   process.env = {
     ...OLD_ENV,
-    VITE_MEDIA_PLAYER_CARD: "mediocre-media-player-card",
-    VITE_MASSIVE_MEDIA_PLAYER_CARD: "mediocre-massive-media-player-card",
+    VITE_MEDIA_PLAYER_CARD: "schmu-media-player-card",
+    VITE_MASSIVE_MEDIA_PLAYER_CARD: "schmu-massive-media-player-card",
   };
 });
 
@@ -28,7 +28,7 @@ describe("cardConfigUtils", () => {
   describe("getDefaultValuesFromConfig", () => {
     it("should preserve grid_options when present", () => {
       const configWithGridOptions: MediocreMediaPlayerCardConfig = {
-        type: "custom:mediocre-media-player-card",
+        type: "custom:schmu-media-player-card",
         entity_id: "media_player.test",
         grid_options: {
           columns: "full",
@@ -53,7 +53,7 @@ describe("cardConfigUtils", () => {
 
     it("should preserve grid_options as undefined when not present", () => {
       const configWithoutGridOptions: MediocreMediaPlayerCardConfig = {
-        type: "custom:mediocre-media-player-card",
+        type: "custom:schmu-media-player-card",
         entity_id: "media_player.test",
         media_browser: {
           enabled: false,
@@ -67,14 +67,14 @@ describe("cardConfigUtils", () => {
 
     it("should set default values for all fields", () => {
       const minimalConfig: MediocreMediaPlayerCardConfig = {
-        type: "custom:mediocre-media-player-card",
+        type: "custom:schmu-media-player-card",
         entity_id: "media_player.test",
         // media_browser omitted
       };
 
       const result = getDefaultValuesFromConfig(minimalConfig);
 
-      expect(result.type).toBe("custom:mediocre-media-player-card");
+      expect(result.type).toBe("custom:schmu-media-player-card");
       expect(result.entity_id).toBe("media_player.test");
       expect(result.use_art_colors).toBe(false);
       expect(result.tap_opens_popup).toBe(false);
@@ -101,7 +101,7 @@ describe("cardConfigUtils", () => {
 
     it("should preserve existing values when present", () => {
       const fullConfig: MediocreMediaPlayerCardConfig = {
-        type: "custom:mediocre-media-player-card",
+        type: "custom:schmu-media-player-card",
         entity_id: "media_player.test",
         use_art_colors: true,
         tap_opens_popup: true,
@@ -160,7 +160,7 @@ describe("cardConfigUtils", () => {
   describe("getDefaultValuesFromMassiveConfig", () => {
     it("should preserve grid_options when present", () => {
       const configWithGridOptions: MediocreMassiveMediaPlayerCardConfig = {
-        type: "custom:mediocre-massive-media-player-card",
+        type: "custom:schmu-massive-media-player-card",
         entity_id: "media_player.test",
         mode: "card",
         grid_options: {
@@ -183,7 +183,7 @@ describe("cardConfigUtils", () => {
 
     it("should preserve grid_options and visibility as undefined when not present", () => {
       const configWithoutGridOptions: MediocreMassiveMediaPlayerCardConfig = {
-        type: "custom:mediocre-massive-media-player-card",
+        type: "custom:schmu-massive-media-player-card",
         entity_id: "media_player.test",
         mode: "card",
         media_browser: {
@@ -201,7 +201,7 @@ describe("cardConfigUtils", () => {
 
     it("should preserve visibility when present", () => {
       const configWithVisibility: MediocreMassiveMediaPlayerCardConfig = {
-        type: "custom:mediocre-massive-media-player-card",
+        type: "custom:schmu-massive-media-player-card",
         entity_id: "media_player.test",
         mode: "card",
         visibility: [{ condition: "user", users: ["user1", "user2"] }],
@@ -222,7 +222,7 @@ describe("cardConfigUtils", () => {
 
     it("should set default values for all fields", () => {
       const minimalConfig: MediocreMassiveMediaPlayerCardConfig = {
-        type: "custom:mediocre-massive-media-player-card",
+        type: "custom:schmu-massive-media-player-card",
         entity_id: "media_player.test",
         mode: "panel",
         // media_browser omitted
@@ -230,7 +230,7 @@ describe("cardConfigUtils", () => {
 
       const result = getDefaultValuesFromMassiveConfig(minimalConfig);
 
-      expect(result.type).toBe("custom:mediocre-massive-media-player-card");
+      expect(result.type).toBe("custom:schmu-massive-media-player-card");
       expect(result.entity_id).toBe("media_player.test");
       expect(result.use_art_colors).toBe(false);
       expect(result.mode).toBe("panel");
@@ -256,7 +256,7 @@ describe("cardConfigUtils", () => {
   describe("getSimpleConfigFromFormValues", () => {
     it("should preserve grid_options even when empty", () => {
       const configWithEmptyGridOptions: MediocreMediaPlayerCardConfig = {
-        type: "custom:mediocre-media-player-card",
+        type: "custom:schmu-media-player-card",
         entity_id: "media_player.test",
         use_art_colors: false,
         tap_opens_popup: false,
@@ -282,7 +282,7 @@ describe("cardConfigUtils", () => {
 
     it("should preserve grid_options with values", () => {
       const configWithGridOptions: MediocreMediaPlayerCardConfig = {
-        type: "custom:mediocre-media-player-card",
+        type: "custom:schmu-media-player-card",
         entity_id: "media_player.test",
         use_art_colors: false,
         tap_opens_popup: false,
@@ -313,7 +313,7 @@ describe("cardConfigUtils", () => {
 
     it("should not include grid_options if undefined", () => {
       const configWithoutGridOptions: MediocreMediaPlayerCardConfig = {
-        type: "custom:mediocre-media-player-card",
+        type: "custom:schmu-media-player-card",
         entity_id: "media_player.test",
         use_art_colors: false,
         tap_opens_popup: false,
@@ -336,7 +336,7 @@ describe("cardConfigUtils", () => {
 
     it("should remove falsy values but preserve grid_options", () => {
       const configWithFalsyValues: MediocreMediaPlayerCardConfig = {
-        type: "custom:mediocre-media-player-card",
+        type: "custom:schmu-media-player-card",
         entity_id: "media_player.test",
         use_art_colors: false,
         tap_opens_popup: false,
@@ -357,7 +357,7 @@ describe("cardConfigUtils", () => {
 
       // Should only have required fields and grid_options
       expect(result).toEqual({
-        type: "custom:mediocre-media-player-card",
+        type: "custom:schmu-media-player-card",
         entity_id: "media_player.test",
         grid_options: { columns: "full" },
         media_browser: { enabled: true },
@@ -368,7 +368,7 @@ describe("cardConfigUtils", () => {
   describe("getSimpleConfigFromMassiveFormValues", () => {
     it("should preserve grid_options even when empty", () => {
       const configWithEmptyGridOptions: MediocreMassiveMediaPlayerCardConfig = {
-        type: "custom:mediocre-massive-media-player-card",
+        type: "custom:schmu-massive-media-player-card",
         entity_id: "media_player.test",
         mode: "card",
         use_art_colors: false,
@@ -393,7 +393,7 @@ describe("cardConfigUtils", () => {
 
     it("should preserve grid_options with values", () => {
       const configWithGridOptions: MediocreMassiveMediaPlayerCardConfig = {
-        type: "custom:mediocre-massive-media-player-card",
+        type: "custom:schmu-massive-media-player-card",
         entity_id: "media_player.test",
         mode: "card",
         use_art_colors: false,
@@ -423,7 +423,7 @@ describe("cardConfigUtils", () => {
 
     it("should remove falsy values but preserve grid_options", () => {
       const configWithFalsyValues: MediocreMassiveMediaPlayerCardConfig = {
-        type: "custom:mediocre-massive-media-player-card",
+        type: "custom:schmu-massive-media-player-card",
         entity_id: "media_player.test",
         mode: "card",
         use_art_colors: false,
@@ -443,7 +443,7 @@ describe("cardConfigUtils", () => {
 
       // Should only have required fields and grid_options
       expect(result).toEqual({
-        type: "custom:mediocre-massive-media-player-card",
+        type: "custom:schmu-massive-media-player-card",
         entity_id: "media_player.test",
         mode: "card",
         grid_options: { columns: "full" },

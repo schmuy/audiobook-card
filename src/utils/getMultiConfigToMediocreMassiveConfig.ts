@@ -24,7 +24,7 @@ export const getMultiConfigToMediocreMassiveConfig = (
       }),
   };
   return {
-    type: "custom:mediocre-massive-media-player-card",
+    type: "custom:schmu-massive-media-player-card",
     entity_id: selectedPlayer.entity_id,
     name: selectedPlayer.name,
     use_art_colors: config.use_art_colors,

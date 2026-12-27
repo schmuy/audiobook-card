@@ -51,7 +51,7 @@ export const MiniPlayer = memo<MiniPlayerProps>(
           }
         });
       return {
-        type: "custom:mediocre-media-player-card",
+        type: "custom:schmu-media-player-card",
         speaker_group:
           speakerGroupEntities.length > 0
             ? {

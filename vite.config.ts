@@ -27,10 +27,9 @@ export default defineConfig(({}) => {
     },
     build: {
       lib: {
-        name: "MediocreMediaPlayerCard",
+        name: "SchmuAudiobookCard",
         entry: ["src/cards/index.ts"],
-        fileName: () =>
-          `mediocre-hass-media-player-cards${isDevelopment ? "-dev" : ""}.js`,
+        fileName: () => `audiobook-card${isDevelopment ? "-dev" : ""}.js`,
         formats: ["umd"],
       },
       // Only include watch configuration if --watch flag is present

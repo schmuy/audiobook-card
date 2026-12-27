@@ -57,7 +57,7 @@ export const MediocreMultiMediaPlayerCardEditor: FC<
     ): MediocreMultiMediaPlayerCardConfig => {
       if (!config) {
         return {
-          type: "custom:mediocre-multi-media-player-card",
+          type: "custom:schmu-multi-media-player-card",
           entity_id: "",
           size: "large",
           mode: "card",

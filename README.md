@@ -1,3 +1,15 @@
+# Audiobook Card
+
+Browse a Music Assistant audiobook library in Home Assistant and play it on a chosen player. → [Read the documentation](./docs/schmu-audiobook-card.md)
+
+This is a fork of [Mediocre Media Player Cards](https://github.com/antontanderup/mediocre-hass-media-player-cards) by Anton Tanderup. It can be installed next to the original: the file is `audiobook-card.js`, and the cards inherited from the original start with `schmu-` instead of `mediocre-` (for example `custom:schmu-media-player-card`).
+
+To install it, add `https://github.com/schmuy/audiobook-card` as a custom repository with the type "Dashboard". This needs a published release.
+
+The rest of this page is the original README, so its links and install steps are for the original cards.
+
+---
+
 # 🎵 Mediocre Media Player Cards
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/custom-components/hacs)

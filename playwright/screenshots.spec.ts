@@ -11,10 +11,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Helpers
 // ---------------------------------------------------------------------------
 
-const BUNDLE_PATH = path.resolve(
-  __dirname,
-  "../dist/mediocre-hass-media-player-cards-dev.js"
-);
+const BUNDLE_PATH = path.resolve(__dirname, "../dist/audiobook-card-dev.js");
 const SCREENSHOTS_DIR = path.resolve(__dirname, "../screenshots");
 
 // Dark HA-style CSS variables applied to every page.
@@ -151,10 +148,10 @@ async function takeScreenshot(page: Page, filename: string) {
 
   // Screenshot the first card element on the page for a tight crop.
   const cardEl =
-    (await page.$("mediocre-media-player-card")) ??
-    (await page.$("mediocre-massive-media-player-card")) ??
-    (await page.$("mediocre-multi-media-player-card")) ??
-    (await page.$("mediocre-chip-media-player-group-card"));
+    (await page.$("schmu-media-player-card")) ??
+    (await page.$("schmu-massive-media-player-card")) ??
+    (await page.$("schmu-multi-media-player-card")) ??
+    (await page.$("schmu-chip-media-player-group-card"));
 
   if (cardEl) {
     await cardEl.screenshot({ path: screenshotPath });
@@ -169,13 +166,13 @@ async function takeScreenshot(page: Page, filename: string) {
 // Tests
 // ---------------------------------------------------------------------------
 
-test("mediocre-media-player-card screenshot", async ({ page }) => {
+test("schmu-media-player-card screenshot", async ({ page }) => {
   await setupPage(page);
   await mountCard(
     page,
-    "mediocre-media-player-card",
+    "schmu-media-player-card",
     {
-      type: "mediocre-media-player-card",
+      type: "schmu-media-player-card",
       entity_id: "media_player.living_room",
       speaker_group: {
         entities: [
@@ -191,13 +188,13 @@ test("mediocre-media-player-card screenshot", async ({ page }) => {
   await takeScreenshot(page, "mediocre-media-player-card.png");
 });
 
-test("mediocre-massive-media-player-card screenshot", async ({ page }) => {
+test("schmu-massive-media-player-card screenshot", async ({ page }) => {
   await setupPage(page);
   await mountCard(
     page,
-    "mediocre-massive-media-player-card",
+    "schmu-massive-media-player-card",
     {
-      type: "mediocre-massive-media-player-card",
+      type: "schmu-massive-media-player-card",
       entity_id: "media_player.living_room",
       mode: "card",
       search: { enabled: true },
@@ -216,13 +213,13 @@ test("mediocre-massive-media-player-card screenshot", async ({ page }) => {
   await takeScreenshot(page, "mediocre-massive-media-player-card.png");
 });
 
-test("mediocre-multi-media-player-card screenshot", async ({ page }) => {
+test("schmu-multi-media-player-card screenshot", async ({ page }) => {
   await setupPage(page);
   await mountCard(
     page,
-    "mediocre-multi-media-player-card",
+    "schmu-multi-media-player-card",
     {
-      type: "mediocre-multi-media-player-card",
+      type: "schmu-multi-media-player-card",
       entity_id: "media_player.living_room",
       size: "large",
       mode: "card",
@@ -243,13 +240,13 @@ test("mediocre-multi-media-player-card screenshot", async ({ page }) => {
   await takeScreenshot(page, "mediocre-multi-media-player-card.png");
 });
 
-test("mediocre-chip-media-player-group-card screenshot", async ({ page }) => {
+test("schmu-chip-media-player-group-card screenshot", async ({ page }) => {
   await setupPage(page);
   await mountCard(
     page,
-    "mediocre-chip-media-player-group-card",
+    "schmu-chip-media-player-group-card",
     {
-      type: "mediocre-chip-media-player-group-card",
+      type: "schmu-chip-media-player-group-card",
       entity_id: "media_player.living_room",
       entities: [
         { entity: "media_player.kitchen" },

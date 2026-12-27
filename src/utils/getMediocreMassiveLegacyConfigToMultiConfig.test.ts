@@ -6,7 +6,7 @@ import type { MediocreMassiveMediaPlayerCardConfig } from "@types";
 type LargeMultiConfig = any;
 
 const baseConfig: MediocreMassiveMediaPlayerCardConfig = {
-  type: "custom:mediocre-massive-media-player-card",
+  type: "custom:schmu-massive-media-player-card",
   entity_id: "media_player.main",
   mode: "card",
 };
@@ -15,7 +15,7 @@ describe("getMediocreMassiveLegacyConfigToMediocreMultiConfig", () => {
   it("sets the correct output type", () => {
     const result =
       getMediocreMassiveLegacyConfigToMediocreMultiConfig(baseConfig);
-    expect(result.type).toBe("custom:mediocre-multi-media-player-card");
+    expect(result.type).toBe("custom:schmu-multi-media-player-card");
   });
 
   it("includes the main entity as the first media_player with can_be_grouped: true", () => {

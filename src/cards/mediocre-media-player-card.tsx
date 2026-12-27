@@ -106,7 +106,7 @@ customElements.define(
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: import.meta.env.VITE_MEDIA_PLAYER_CARD,
-  name: "Mediocre Media Player Card",
+  name: "Schmu Media Player Card",
   preview: true,
   description: "A media player card with player grouping support.",
   documentationURL:

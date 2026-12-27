@@ -10,7 +10,7 @@ import { getSearchEntryArray } from "./getSearchEntryArray";
 export const getDefaultValuesFromConfig = (
   config: MediocreMediaPlayerCardConfig
 ): MediocreMediaPlayerCardConfig => ({
-  type: config.type ?? `custom:mediocre-media-player-card`,
+  type: config.type ?? `custom:schmu-media-player-card`,
   entity_id: config?.entity_id ?? "",
   name: config?.name ?? null,
   use_art_colors: config?.use_art_colors ?? false,
@@ -54,7 +54,7 @@ export const getDefaultValuesFromConfig = (
 export const getDefaultValuesFromMassiveConfig = (
   config: MediocreMassiveMediaPlayerCardConfig
 ): MediocreMassiveMediaPlayerCardConfig => ({
-  type: config.type ?? `custom:mediocre-massive-media-player-card`,
+  type: config.type ?? `custom:schmu-massive-media-player-card`,
   entity_id: config?.entity_id ?? "",
   use_art_colors: config?.use_art_colors ?? false,
   mode: config?.mode ?? "card",

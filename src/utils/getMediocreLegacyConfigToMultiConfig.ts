@@ -46,7 +46,7 @@ export const getMediocreLegacyConfigToMediocreMultiConfig = (
   ];
 
   return {
-    type: "custom:mediocre-multi-media-player-card",
+    type: "custom:schmu-multi-media-player-card",
     use_art_colors: config.use_art_colors ?? false,
     disable_player_focus_switching: true,
     entity_id: config.entity_id,
