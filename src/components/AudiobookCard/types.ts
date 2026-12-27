@@ -1,6 +1,11 @@
-export type AudiobookView = "books" | "series";
+export type AudiobookView = "books" | "series" | "authors";
 
-export type AudiobookShelf = "all" | "recent" | "favorites" | "most_played";
+export type AudiobookShelf =
+  | "all"
+  | "continue"
+  | "recent"
+  | "favorites"
+  | "most_played";
 
 export type AudiobookItem = {
   uri: string;

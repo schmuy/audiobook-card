@@ -1,12 +1,6 @@
 import { css } from "@emotion/react";
 import { useEffect, useRef, useState } from "preact/hooks";
-import {
-  Icon,
-  IconButton,
-  ProgressBar,
-  Spinner,
-  VolumeSlider,
-} from "@components";
+import { Icon, Spinner } from "@components";
 import { theme } from "@constants";
 import { MediaPlayerEntity } from "@types";
 import {
@@ -20,11 +14,14 @@ import {
   getLoadedAudiobookUri,
   getNextChapterStart,
   getPreviousChapterStart,
-  playAudiobook,
+  setVolume,
+  toggleAudiobook,
 } from "@utils";
 import { AudiobookCover } from "./AudiobookCover";
 import { ChapterList } from "./ChapterList";
-import { PlayerPicker, PlayerPickerProps } from "./PlayerPicker";
+import { colors, shared } from "./palette";
+import { getPlayerName, PlayerPicker, PlayerPickerProps } from "./PlayerPicker";
+import { RangeSlider } from "./RangeSlider";
 import { SleepTimer } from "./SleepTimer";
 import { useAudiobookInfo } from "./useAudiobookInfo";
 
@@ -43,54 +40,56 @@ const styles = {
   header: css({
     display: "flex",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
     flexShrink: 0,
   }),
-  back: css({ minWidth: 44, minHeight: 44, flexShrink: 0 }),
-  body: css({
-    flex: 1,
-    minHeight: 0,
-    display: "flex",
-    flexDirection: "column",
-    gap: 12,
-  }),
-  bodyWide: css({ flexDirection: "row", gap: 24 }),
+  back: css({ paddingLeft: 12, flexShrink: 0 }),
+  // Phone: the cover above the text, giving way when the card is short
   book: css({
     display: "flex",
     flexDirection: "column",
-    justifyContent: "center",
-    gap: 12,
-    flex: 1,
-    minWidth: 0,
-    minHeight: 0,
-  }),
-  bookCompact: css({ flexDirection: "row", flex: "none" }),
-  cover: css({
-    width: "100%",
-    aspectRatio: "1",
+    alignItems: "center",
+    gap: 10,
     flex: "0 1 auto",
-    minHeight: 160,
-    maxHeight: 360,
+    minHeight: 0,
+    textAlign: "center",
   }),
-  coverCompact: css({ width: 64, height: 64, minHeight: 0, flex: "none" }),
-  text: css({ flexShrink: 0, minWidth: 0 }),
-  textCompact: css({ flex: 1, alignSelf: "center" }),
+  cover: css({
+    height: 204,
+    aspectRatio: "1",
+    flex: "0 1 204px",
+    minHeight: 56,
+  }),
+  text: css({ flexShrink: 0, minWidth: 0, maxWidth: "100%" }),
+  bookBeside: css({
+    flexDirection: "row",
+    flexShrink: 0,
+    gap: 16,
+    textAlign: "left",
+  }),
+  coverBeside: css({ height: 128, width: 128, flex: "none" }),
+  textBeside: css({ flex: 1 }),
   title: css({
     margin: 0,
-    fontSize: 18,
-    lineHeight: "24px",
-    fontWeight: 600,
+    fontSize: 22,
+    lineHeight: "27px",
+    fontWeight: 700,
     overflow: "hidden",
     display: "-webkit-box",
     WebkitLineClamp: 2,
     WebkitBoxOrient: "vertical",
   }),
-  muted: css({
+  author: css({ color: theme.colors.onCardMuted, marginTop: 2 }),
+  chapter: css({ color: colors.accentText, fontWeight: 600, marginTop: 2 }),
+  times: css({
+    display: "flex",
+    justifyContent: "space-between",
+    marginTop: -8,
     color: theme.colors.onCardMuted,
-    fontSize: 14,
+    fontSize: 13,
     fontVariantNumeric: "tabular-nums",
   }),
-  times: css({ display: "flex", justifyContent: "space-between" }),
   message: css({
     flex: 1,
     display: "flex",
@@ -98,29 +97,42 @@ const styles = {
     justifyContent: "center",
     minHeight: 120,
     textAlign: "center",
+    color: theme.colors.onCardMuted,
   }),
   fixed: css({ flexShrink: 0 }),
   controls: css({
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 12,
     flexShrink: 0,
   }),
-  control: css({ width: 56, height: 56 }),
+  control: css({
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 58,
+    height: 58,
+    padding: 0,
+    borderRadius: "50%",
+    background: colors.raised,
+  }),
+  controlMain: css({ width: 76, height: 76 }),
   volume: css({
     display: "flex",
     alignItems: "center",
     gap: 12,
-    flexShrink: 0,
-    "& [role=slider]": { height: "52px !important" },
+    flex: 1,
+    minWidth: 0,
   }),
   error: css({ color: "var(--error-color, #db4437)", fontSize: 14 }),
 };
 
 export type NowPlayingProps = {
+  /** Cover beside the text, as opposed to above it */
   isWide: boolean;
-  onBack: () => void;
+  /** Left out when the library is visible next to the player */
+  onBack?: () => void;
 } & PlayerPickerProps;
 
 export const NowPlaying = ({
@@ -138,6 +150,7 @@ export const NowPlaying = ({
 
   // On the document, because disabling a focused button drops its focus
   useEffect(() => {
+    if (!onBack) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onBack();
     };
@@ -145,18 +158,29 @@ export const NowPlaying = ({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onBack]);
 
+  const target = players.find(p => p.entity === entityId);
+
   return (
     <div css={styles.root}>
       <div css={styles.header}>
-        <IconButton
-          ref={backRef}
-          css={styles.back}
-          icon="mdi:arrow-left"
-          size="small"
-          aria-label="Back to library"
-          onClick={onBack}
+        {onBack && (
+          <button
+            ref={backRef}
+            type="button"
+            css={[shared.button, shared.pill, styles.back]}
+            aria-label="Back to library"
+            onClick={onBack}
+          >
+            <Icon size="small" icon="mdi:chevron-left" />
+            Library
+          </button>
+        )}
+        <PlayerPicker
+          players={players}
+          value={entityId}
+          onChange={onChange}
+          variant={onBack ? "menu" : "buttons"}
         />
-        <PlayerPicker players={players} value={entityId} onChange={onChange} />
       </div>
       {player && uri ? (
         <Playback
@@ -165,12 +189,11 @@ export const NowPlaying = ({
           player={player}
           uri={uri}
           isWide={isWide}
-          sleepTimer={
-            players.find(p => p.entity === entityId)?.sleepTimer ?? null
-          }
+          playerName={target ? getPlayerName(target) : ""}
+          sleepTimer={target?.sleepTimer ?? null}
         />
       ) : (
-        <div css={[styles.message, styles.muted]}>
+        <div css={styles.message}>
           {!player || player.state === "unavailable"
             ? "This player is not available."
             : "No audiobook on this player."}
@@ -185,6 +208,7 @@ type PlaybackProps = {
   player: MediaPlayerEntity;
   uri: string;
   isWide: boolean;
+  playerName: string;
   sleepTimer: string | null;
 };
 
@@ -195,12 +219,14 @@ const Playback = ({
   player,
   uri,
   isWide,
+  playerName,
   sleepTimer,
 }: PlaybackProps) => {
   const { info, loading, error: infoError } = useAudiobookInfo(uri);
   const chapters = info?.chapters ?? [];
   const [error, setError] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
+  const [dragPosition, setDragPosition] = useState<number | null>(null);
   const [seek, setSeek] = useState<Seek | null>(null);
   const [, setTick] = useState(0);
 
@@ -225,7 +251,7 @@ const Playback = ({
   };
 
   const duration = player.attributes.media_duration ?? 0;
-  const position = Math.min(getPosition(), duration);
+  const position = Math.min(dragPosition ?? getPosition(), duration);
   const chapterIndex = getCurrentChapterIndex(chapters, position);
   const nextStart = getNextChapterStart(chapters, position);
 
@@ -253,121 +279,161 @@ const Playback = ({
 
   const togglePlay = () =>
     run(async () => {
-      if (isPlaying) {
-        await getHass().callService("media_player", "media_pause", {
-          entity_id: entityId,
-        });
-        return;
-      }
-      setIsStarting(true);
+      setIsStarting(!isPlaying);
       try {
-        await playAudiobook({ entityId, uri });
+        await toggleAudiobook(entityId, uri);
       } finally {
         setIsStarting(false);
       }
     });
 
-  const hasPanel = chapters.length > 0 || loading;
-  const isCompact = hasPanel && !isWide;
   const canSeek = isActive && duration > 0;
+  const author = info?.author ?? player.attributes.media_artist;
+  const chapter = chapters[chapterIndex];
+  // "Chapter 11 of 16 · Chapter 10" would only confuse
+  const chapterLabel =
+    chapter &&
+    (/^chapter\s+\w+$/i.test(chapter.title)
+      ? chapter.title
+      : `Chapter ${chapterIndex + 1} of ${chapters.length} · ${chapter.title}`);
+
+  const renderControl = (
+    label: string,
+    icon: string,
+    disabled: boolean,
+    onClick: () => void
+  ) => (
+    <button
+      type="button"
+      css={[shared.button, styles.control]}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icon size="medium" icon={icon} />
+    </button>
+  );
+
+  const volume = Math.round((player.attributes.volume_level ?? 0) * 100);
+  const volumeSlider = (
+    <div css={styles.volume}>
+      <Icon size="small" icon="mdi:volume-medium" />
+      <RangeSlider
+        label="Volume"
+        valueText={v => `${v}%`}
+        value={volume}
+        max={100}
+        color="var(--primary-text-color)"
+        onCommit={v => setVolume(entityId, v / 100)}
+      />
+    </div>
+  );
 
   return (
     <div css={styles.root}>
-      <div css={[styles.body, isWide && styles.bodyWide]}>
-        <div css={[styles.book, isCompact && styles.bookCompact]}>
-          <AudiobookCover
-            css={[styles.cover, isCompact && styles.coverCompact]}
-            title={isCompact ? "" : title}
-            image={player.attributes.entity_picture ?? null}
-          />
-          <div css={[styles.text, isCompact && styles.textCompact]}>
-            <h2 css={styles.title}>{title}</h2>
-            <div css={styles.muted}>
-              {chapters[chapterIndex]?.title ?? player.attributes.media_artist}
+      <div css={[styles.book, isWide && styles.bookBeside]}>
+        <AudiobookCover
+          css={[styles.cover, isWide && styles.coverBeside]}
+          title={title}
+          image={player.attributes.entity_picture ?? null}
+        />
+        <div css={[styles.text, isWide && styles.textBeside]}>
+          {isWide && (
+            <div css={[shared.eyebrow, shared.ellipsis]}>
+              {isPlaying ? "Now playing" : "Paused"} on {playerName}
             </div>
-          </div>
+          )}
+          <h2 css={styles.title}>{title}</h2>
+          {author && <div css={[styles.author, shared.ellipsis]}>{author}</div>}
+          {chapterLabel && (
+            <div css={[styles.chapter, shared.ellipsis]}>{chapterLabel}</div>
+          )}
         </div>
-        {chapters.length > 0 ? (
-          <ChapterList
-            chapters={chapters}
-            currentIndex={chapterIndex}
-            disabled={!canSeek}
-            onSelect={seekTo}
-          />
-        ) : (
-          loading && (
-            <div css={[styles.message, styles.muted]}>
-              <Spinner />
-            </div>
-          )
-        )}
       </div>
       <div css={styles.fixed}>
-        <ProgressBar value={position} min={0} max={duration || 1} />
-        <div css={[styles.times, styles.muted]}>
+        <RangeSlider
+          label="Position"
+          valueText={v => formatTrackTime(v)}
+          value={position}
+          max={duration || 1}
+          color={colors.accent}
+          disabled={!canSeek}
+          onDrag={setDragPosition}
+          onCommit={seekTo}
+        />
+        <div css={styles.times}>
           <span>{formatTrackTime(position, duration >= 3600)}</span>
-          <span>{formatTrackTime(duration)}</span>
+          <span>{formatTrackTime(duration - position)} left</span>
         </div>
       </div>
       <div css={styles.controls}>
-        {chapters.length > 0 && (
-          <IconButton
-            css={styles.control}
-            aria-label="Previous chapter"
-            icon="mdi:skip-previous"
-            disabled={!canSeek}
-            onClick={() => seekTo(getPreviousChapterStart(chapters, position))}
-          />
+        {chapters.length > 0 &&
+          renderControl("Previous chapter", "mdi:skip-previous", !canSeek, () =>
+            seekTo(getPreviousChapterStart(chapters, position))
+          )}
+        {renderControl("Back 30 seconds", "mdi:rewind-30", !canSeek, () =>
+          seekTo(position - SKIP_SECONDS)
         )}
-        <IconButton
-          css={styles.control}
-          aria-label="Back 30 seconds"
-          icon="mdi:rewind-30"
-          disabled={!canSeek}
-          onClick={() => seekTo(position - SKIP_SECONDS)}
-        />
-        <IconButton
-          css={styles.control}
+        <button
+          type="button"
+          css={[
+            shared.button,
+            styles.control,
+            styles.controlMain,
+            shared.selected,
+          ]}
           aria-label={isPlaying ? "Pause" : "Play"}
-          icon={isPlaying ? "mdi:pause-circle" : "mdi:play-circle"}
-          size="large"
-          loading={isStarting}
           disabled={isStarting}
           onClick={togglePlay}
-        />
-        <IconButton
-          css={styles.control}
-          aria-label="Forward 30 seconds"
-          icon="mdi:fast-forward-30"
-          disabled={!canSeek}
-          onClick={() => seekTo(position + SKIP_SECONDS)}
-        />
-        {chapters.length > 0 && (
-          <IconButton
-            css={styles.control}
-            aria-label="Next chapter"
-            icon="mdi:skip-next"
-            disabled={!canSeek || nextStart === null}
-            onClick={() => seekTo(nextStart)}
-          />
+        >
+          {isStarting ? (
+            <Spinner />
+          ) : (
+            <Icon size="large" icon={isPlaying ? "mdi:pause" : "mdi:play"} />
+          )}
+        </button>
+        {renderControl(
+          "Forward 30 seconds",
+          "mdi:fast-forward-30",
+          !canSeek,
+          () => seekTo(position + SKIP_SECONDS)
         )}
+        {chapters.length > 0 &&
+          renderControl(
+            "Next chapter",
+            "mdi:skip-next",
+            !canSeek || nextStart === null,
+            () => seekTo(nextStart)
+          )}
       </div>
-      <div css={styles.volume} role="group" aria-label="Volume">
-        <Icon size="small" icon="mdi:volume-high" />
-        <VolumeSlider
-          entityId={entityId}
-          syncGroupChildren={false}
-          step={5}
-          showStepButtons
-        />
-      </div>
-      {sleepTimer && <SleepTimer timerId={sleepTimer} run={run} />}
+      {sleepTimer ? (
+        <SleepTimer timerId={sleepTimer} run={run}>
+          {volumeSlider}
+        </SleepTimer>
+      ) : (
+        <div css={styles.fixed}>{volumeSlider}</div>
+      )}
       {(error || infoError) && (
         <div role="status" css={[styles.fixed, styles.error]}>
           {error
             ? `That did not work: ${error}`
             : `Could not load chapters: ${infoError}`}
         </div>
+      )}
+      {chapters.length > 0 ? (
+        <ChapterList
+          chapters={chapters}
+          currentIndex={chapterIndex}
+          disabled={!canSeek}
+          isBoxed={!isWide}
+          onSelect={seekTo}
+        />
+      ) : (
+        loading && (
+          <div css={styles.message}>
+            <Spinner />
+          </div>
+        )
       )}
     </div>
   );

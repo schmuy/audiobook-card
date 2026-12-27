@@ -1,5 +1,6 @@
 import {
   fetchAudiobookInfo,
+  fetchAudiobookSummaries,
   getHasMassCommands,
   parseAudiobookInfo,
   setAudiobookFavorite,
@@ -85,6 +86,25 @@ describe("Music Assistant commands", () => {
         data: { item_id: "300", provider_instance_id_or_domain: "library" },
         config_entry_id: "q1",
       },
+    ]);
+  });
+
+  it("lists authors and progress, ignoring finished books", async () => {
+    const book = { authors: [{ name: "A" }], duration: 100 };
+    send.mockResolvedValue({
+      response: {
+        result: [
+          { ...book, uri: "u1", resume_position_ms: 4500 },
+          { ...book, uri: "u2", resume_position_ms: 9900, fully_played: true },
+          { uri: "u3" },
+          { duration: 5 },
+        ],
+      },
+    });
+    expect(await fetchAudiobookSummaries()).toEqual([
+      { uri: "u1", authors: ["A"], duration: 100, position: 4 },
+      { uri: "u2", authors: ["A"], duration: 100, position: 0 },
+      { uri: "u3", authors: [], duration: null, position: 0 },
     ]);
   });
 

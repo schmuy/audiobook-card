@@ -5,7 +5,6 @@ type Field = { name: string };
 const labels: Record<string, string> = {
   entity_id: "Default player",
   players: "Players to choose from",
-  page_size: "Books per page",
   series: "Extra series",
 };
 
@@ -13,7 +12,6 @@ const helpers: Record<string, string> = {
   entity_id: "A Music Assistant player.",
   players:
     "Leave empty to use only the default player. A sleep timer needs a timer helper and an automation; see the card's documentation.",
-  page_size: "Leave empty for 8, or 6 on narrow screens.",
   series:
     "For series that book titles don't reveal. Add part of each title, in reading order.",
 };
@@ -45,10 +43,6 @@ export const getAudiobookCardForm = () => ({
           },
         },
       },
-    },
-    {
-      name: "page_size",
-      selector: { number: { min: 1, max: 24, mode: "box" } },
     },
     {
       name: "series",

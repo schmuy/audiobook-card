@@ -40,6 +40,18 @@ const waitUntilPlaying = async (entityId: string, uri: string) => {
   throw new Error("The book did not start");
 };
 
+/** Pauses the book if it is playing on this player, otherwise plays it */
+export const toggleAudiobook = async (entityId: string, uri: string) => {
+  const player = getPlayer(entityId);
+  if (getIsAudiobookActive(player, uri) && player?.state !== "paused") {
+    await getHass().callService("media_player", "media_pause", {
+      entity_id: entityId,
+    });
+    return;
+  }
+  await playAudiobook({ entityId, uri });
+};
+
 /**
  * Plays a book. Where it starts is up to Music Assistant, unless `fromStart`
  * is set: its play action has no start position, so that seeks once playing.

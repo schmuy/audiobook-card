@@ -1,17 +1,27 @@
 import { css } from "@emotion/react";
 import { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { theme } from "@constants";
+import { colors } from "./palette";
+
+const fallbackColors = [
+  ["#632a5c", "#8c4182"],
+  ["#11505f", "#166b80"],
+  ["#5c4410", "#7d5c14"],
+  ["#5f1119", "#8c2230"],
+  ["#4f2213", "#7a3418"],
+  ["#213f2d", "#2f6b48"],
+  ["#5a391d", "#87592f"],
+  ["#312c66", "#4a409c"],
+];
 
 const styles = {
   root: css({
     position: "relative",
-    borderRadius: 8,
+    borderRadius: 12,
     overflow: "hidden",
-    backgroundColor: theme.colors.onCardDivider,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: colors.surface,
+    // Text on the cover follows its size, not the card's
+    containerType: "size",
     // Out of flow, so a large cover never stretches the grid
     "& img": {
       position: "absolute",
@@ -21,20 +31,42 @@ const styles = {
       objectFit: "contain",
     },
   }),
-  rootWithImage: css({ backgroundColor: "transparent" }),
-  fallbackTitle: css({
-    padding: 8,
-    fontSize: 13,
-    fontWeight: 600,
-    textAlign: "center",
-    overflow: "hidden",
+  fallback: css({
+    position: "absolute",
+    inset: 0,
+    display: "flex",
+    alignItems: "flex-end",
+    padding: "9%",
+    color: "#fff",
   }),
+  fallbackTitle: css({
+    fontFamily: "Georgia, 'Noto Serif', serif",
+    fontWeight: 700,
+    fontSize: "clamp(9px, 12cqw, 30px)",
+    lineHeight: 1.2,
+    textAlign: "left",
+    overflowWrap: "anywhere",
+    overflow: "hidden",
+    display: "-webkit-box",
+    WebkitLineClamp: 4,
+    WebkitBoxOrient: "vertical",
+  }),
+};
+
+const getFallbackBackground = (title: string) => {
+  const hash = [...title].reduce(
+    (sum, char) => (sum * 31 + char.charCodeAt(0)) % 9973,
+    7
+  );
+  const [from, to] = fallbackColors[hash % fallbackColors.length];
+  return `linear-gradient(170deg, ${from}, ${to})`;
 };
 
 export type AudiobookCoverProps = {
   title: string;
   image: string | null;
   className?: string;
+  style?: Record<string, string | number>;
   children?: ComponentChildren;
 };
 
@@ -43,6 +75,7 @@ export const AudiobookCover = ({
   title,
   image,
   className,
+  style,
   children,
 }: AudiobookCoverProps) => {
   const [failedImage, setFailedImage] = useState<string | null>(null);
@@ -50,10 +83,7 @@ export const AudiobookCover = ({
   const hasImage = !!image && image !== failedImage;
 
   return (
-    <div
-      css={[styles.root, hasImage && styles.rootWithImage]}
-      className={className}
-    >
+    <div css={styles.root} className={className} style={style}>
       {hasImage ? (
         <img
           src={image}
@@ -62,7 +92,12 @@ export const AudiobookCover = ({
           onError={() => setFailedImage(image)}
         />
       ) : (
-        <div css={styles.fallbackTitle}>{title}</div>
+        <div
+          css={styles.fallback}
+          style={{ background: getFallbackBackground(title) }}
+        >
+          <div css={styles.fallbackTitle}>{title}</div>
+        </div>
       )}
       {children}
     </div>

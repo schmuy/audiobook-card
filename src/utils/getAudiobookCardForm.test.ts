@@ -9,7 +9,6 @@ describe("getAudiobookCardForm", () => {
     expect(form.schema.map(f => f.name)).toEqual([
       "entity_id",
       "players",
-      "page_size",
       "series",
     ]);
     form.schema.forEach(f => {

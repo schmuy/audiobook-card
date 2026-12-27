@@ -2,48 +2,63 @@ import { css } from "@emotion/react";
 import { Icon } from "@components";
 import { theme } from "@constants";
 import { AudiobookCover } from "./AudiobookCover";
+import { colors, shared } from "./palette";
 
 const styles = {
   tile: css({
     display: "flex",
     flexDirection: "column",
-    gap: 4,
+    alignItems: "flex-start",
     minWidth: 0,
     minHeight: 0,
     background: "none",
-    border: "none",
     padding: 0,
-    color: "inherit",
-    font: "inherit",
+    borderRadius: 12,
     textAlign: "left",
-    cursor: "pointer",
-    touchAction: "manipulation",
   }),
-  // Square like audiobook art, shrinking only when the card is short
-  cover: css({
-    width: "100%",
-    aspectRatio: "1",
-    flex: "0 1 auto",
-    minHeight: 80,
-  }),
-  badge: css({
+  cover: css({ flexShrink: 0 }),
+  label: css({
     position: "absolute",
-    top: 4,
-    left: 4,
-    minWidth: 20,
-    padding: "0 6px",
-    borderRadius: 10,
-    background: "rgba(0,0,0,0.65)",
+    top: 6,
+    padding: "0 8px",
+    borderRadius: 8,
+    background: "rgba(0,0,0,0.68)",
     color: "#fff",
     fontSize: 12,
-    lineHeight: "20px",
-    textAlign: "center",
+    fontWeight: 600,
+    lineHeight: "22px",
   }),
-  heart: css({ position: "absolute", top: 4, right: 4, color: "#f2b04c" }),
+  badge: css({ left: 6 }),
+  count: css({ right: 6 }),
+  heart: css({
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 28,
+    height: 28,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 14,
+    background: "rgba(0,0,0,0.68)",
+    color: colors.accent,
+  }),
+  progress: css({
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 5,
+    background: "rgba(0,0,0,0.55)",
+  }),
+  progressFill: css({ height: "100%", background: colors.accent }),
   title: css({
-    fontSize: 13,
-    lineHeight: "16px",
-    height: 32,
+    marginTop: 8,
+    width: "100%",
+    maxHeight: 34,
+    fontSize: 14,
+    fontWeight: 600,
+    lineHeight: "17px",
     flexShrink: 0,
     overflow: "hidden",
     display: "-webkit-box",
@@ -51,14 +66,12 @@ const styles = {
     WebkitBoxOrient: "vertical",
   }),
   subtitle: css({
-    fontSize: 11,
-    lineHeight: "14px",
-    height: 14,
+    marginTop: 1,
+    width: "100%",
+    fontSize: 13,
+    lineHeight: "17px",
     flexShrink: 0,
     color: theme.colors.onCardMuted,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
   }),
 };
 
@@ -66,8 +79,13 @@ export type AudiobookTileProps = {
   title: string;
   subtitle?: string;
   image: string | null;
+  /** Rank or number in the series */
   badge?: string;
+  /** Number of books, for a series or author */
+  count?: string;
   favorite?: boolean;
+  /** Part listened to, from 0 to 1 */
+  progress?: number;
   onClick: () => void;
 };
 
@@ -76,21 +94,38 @@ export const AudiobookTile = ({
   subtitle,
   image,
   badge,
+  count,
   favorite,
+  progress,
+  coverSize,
   onClick,
-}: AudiobookTileProps) => {
+}: AudiobookTileProps & { coverSize: number }) => {
   return (
-    <button type="button" css={styles.tile} onClick={onClick}>
-      <AudiobookCover css={styles.cover} title={title} image={image}>
-        {badge && <span css={styles.badge}>{badge}</span>}
+    <button type="button" css={[shared.button, styles.tile]} onClick={onClick}>
+      <AudiobookCover
+        css={styles.cover}
+        style={{ width: `${coverSize}px`, height: `${coverSize}px` }}
+        title={title}
+        image={image}
+      >
+        {badge && <span css={[styles.label, styles.badge]}>{badge}</span>}
+        {count && <span css={[styles.label, styles.count]}>{count}</span>}
         {favorite && (
           <span css={styles.heart}>
             <Icon icon="mdi:heart" size="x-small" />
           </span>
         )}
+        {!!progress && (
+          <div css={styles.progress}>
+            <div
+              css={styles.progressFill}
+              style={{ width: `${progress * 100}%` }}
+            />
+          </div>
+        )}
       </AudiobookCover>
       <div css={styles.title}>{title}</div>
-      <div css={styles.subtitle}>{subtitle}</div>
+      <div css={[styles.subtitle, shared.ellipsis]}>{subtitle}</div>
     </button>
   );
 };

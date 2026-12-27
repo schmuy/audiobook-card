@@ -42,7 +42,7 @@ const shelfQuery = (
       return { order_by: "play_count_desc", favorite: true };
     case "most_played":
       return { order_by: "play_count_desc" };
-    default:
+    default: // "continue" is picked out of the whole library by the card
       return { order_by: "name" };
   }
 };

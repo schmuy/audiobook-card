@@ -17,7 +17,19 @@ export type AudiobookInfo = {
   favorite: boolean;
 };
 
+/** What the library list knows about a book beyond Home Assistant's own list */
+export type AudiobookSummary = {
+  uri: string;
+  authors: string[];
+  duration: number | null;
+  /** Seconds listened to, or 0 for a book that is finished or not started */
+  position: number;
+};
+
 type MassAudiobook = {
+  uri?: string;
+  fully_played?: boolean | null;
+  resume_position_ms?: number | null;
   duration?: number | null;
   favorite?: boolean | null;
   authors?: (string | { name?: string })[] | null;
@@ -72,13 +84,14 @@ const parseChapters = (book: MassAudiobook): AudiobookChapter[] => {
     .filter(c => c.end - c.start >= 1); // leftovers from splitting files
 };
 
+const parseAuthors = (book: MassAudiobook) =>
+  (book.authors ?? [])
+    .map(a => (typeof a === "string" ? a : a.name))
+    .filter((name): name is string => !!name);
+
 export const parseAudiobookInfo = (book: MassAudiobook): AudiobookInfo => ({
   chapters: parseChapters(book),
-  author:
-    (book.authors ?? [])
-      .map(a => (typeof a === "string" ? a : a.name))
-      .filter(Boolean)
-      .join(", ") || null,
+  author: parseAuthors(book).join(", ") || null,
   duration: book.duration || null,
   favorite: !!book.favorite,
 });
@@ -93,6 +106,30 @@ export const fetchAudiobookInfo = async (
   });
   if (!book) throw new Error("Music Assistant did not find this book");
   return parseAudiobookInfo(book);
+};
+
+/** Every book in the library, last played first */
+export const fetchAudiobookSummaries = async (): Promise<
+  AudiobookSummary[]
+> => {
+  const books = await sendMassCommand<MassAudiobook[]>(
+    "music/audiobooks/library_items",
+    { limit: 500, order_by: "last_played_desc" }
+  );
+  return (books ?? []).flatMap(book =>
+    book.uri
+      ? [
+          {
+            uri: book.uri,
+            authors: parseAuthors(book),
+            duration: book.duration || null,
+            position: book.fully_played
+              ? 0
+              : Math.floor((book.resume_position_ms ?? 0) / 1000),
+          },
+        ]
+      : []
+  );
 };
 
 export const setAudiobookFavorite = async (uri: string, favorite: boolean) => {

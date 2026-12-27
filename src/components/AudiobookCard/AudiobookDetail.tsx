@@ -1,6 +1,6 @@
 import { css } from "@emotion/react";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Icon, IconButton, ProgressBar, Spinner } from "@components";
+import { Icon, Spinner } from "@components";
 import { theme } from "@constants";
 import { MediaPlayerEntity } from "@types";
 import {
@@ -15,6 +15,7 @@ import {
   setAudiobookFavorite,
 } from "@utils";
 import { AudiobookCover } from "./AudiobookCover";
+import { colors, shared, TOUCH } from "./palette";
 import { PlayerPicker, PlayerPickerProps } from "./PlayerPicker";
 import { AudiobookSelection } from "./types";
 import { useAudiobookInfo } from "./useAudiobookInfo";
@@ -32,24 +33,26 @@ const styles = {
     justifyContent: "space-between",
     flexShrink: 0,
   }),
-  headerButton: css({ minWidth: 52, minHeight: 52 }),
-  favorite: css({ color: "#f2b04c" }),
+  back: css({ paddingLeft: 12 }),
+  heart: css({ width: TOUCH, padding: 0 }),
+  favorite: css({ color: colors.accentText }),
   body: css({
     flex: 1,
     minHeight: 0,
     display: "flex",
     flexDirection: "column",
-    gap: 12,
+    justifyContent: "center",
+    gap: 16,
   }),
   bodyWide: css({ flexDirection: "row", gap: 24, alignItems: "center" }),
   cover: css({
-    width: "100%",
+    alignSelf: "center",
+    height: 260,
     aspectRatio: "1",
-    flex: "0 1 auto",
-    minHeight: 160,
-    maxHeight: 360,
+    flex: "0 1 260px",
+    minHeight: 80,
   }),
-  coverWide: css({ flex: 1, maxHeight: "100%" }),
+  coverWide: css({ height: "auto", flex: 1, maxWidth: 360, maxHeight: "100%" }),
   info: css({
     display: "flex",
     flexDirection: "column",
@@ -60,9 +63,9 @@ const styles = {
   infoWide: css({ flex: 1 }),
   title: css({
     margin: 0,
-    fontSize: 20,
-    lineHeight: "26px",
-    fontWeight: 600,
+    fontSize: 22,
+    lineHeight: "27px",
+    fontWeight: 700,
     overflow: "hidden",
     display: "-webkit-box",
     WebkitLineClamp: 3,
@@ -71,33 +74,22 @@ const styles = {
   muted: css({ color: theme.colors.onCardMuted, fontSize: 14 }),
   error: css({ color: "var(--error-color, #db4437)", fontSize: 14 }),
   player: css({ display: "flex" }),
-  button: css({
-    minHeight: 52,
-    width: "100%",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    borderRadius: 26,
-    border: `1px solid ${theme.colors.onCardDivider}`,
-    background: "none",
-    color: theme.colors.onCard,
-    font: "inherit",
-    fontWeight: 600,
-    cursor: "pointer",
-    touchAction: "manipulation",
-    "&:disabled": { opacity: 0.5, cursor: "not-allowed" },
+  bar: css({
+    height: 8,
+    borderRadius: 4,
+    overflow: "hidden",
+    background: colors.raised,
+    marginBottom: 6,
   }),
-  buttonPrimary: css({
-    background: theme.colors.onCard,
-    color: theme.colors.card,
-    "--icon-primary-color": theme.colors.card,
-  }),
+  barFill: css({ height: "100%", background: colors.accent }),
 };
 
 export type AudiobookDetailProps = {
   selection: AudiobookSelection;
+  /** Cover beside the text, as opposed to above it */
   isWide: boolean;
+  /** Shown in the player's place, next to the library */
+  isBesideLibrary: boolean;
   onBack: () => void;
   /** Called when the book has started from here */
   onPlaying: () => void;
@@ -109,6 +101,7 @@ type Action = "play" | "restart";
 export const AudiobookDetail = ({
   selection: { book, series },
   isWide,
+  isBesideLibrary,
   onBack,
   onPlaying,
   onFavoriteChange,
@@ -212,23 +205,40 @@ export const AudiobookDetail = ({
   return (
     <div css={styles.root}>
       <div css={styles.header}>
-        <IconButton
+        <button
           ref={backRef}
-          css={styles.headerButton}
-          icon="mdi:arrow-left"
-          size="small"
-          aria-label="Back to library"
+          type="button"
+          css={[
+            shared.button,
+            shared.pill,
+            styles.back,
+            isBesideLibrary && shared.pillRaised,
+          ]}
+          aria-label={isBesideLibrary ? "Back to player" : "Back to library"}
           onClick={onBack}
-        />
+        >
+          <Icon size="small" icon="mdi:chevron-left" />
+          {isBesideLibrary ? "Player" : "Library"}
+        </button>
         {getHasMassCommands() && (
-          <IconButton
-            css={[styles.headerButton, favorite && styles.favorite]}
-            icon={favorite ? "mdi:heart" : "mdi:heart-outline"}
-            size="small"
+          <button
+            type="button"
+            css={[
+              shared.button,
+              shared.pill,
+              styles.heart,
+              isBesideLibrary && shared.pillRaised,
+              favorite && styles.favorite,
+            ]}
             aria-label="Favourite"
             aria-pressed={favorite}
             onClick={toggleFavorite}
-          />
+          >
+            <Icon
+              size="small"
+              icon={favorite ? "mdi:heart" : "mdi:heart-outline"}
+            />
+          </button>
         )}
       </div>
       <div css={[styles.body, isWide && styles.bodyWide]}>
@@ -245,11 +255,14 @@ export const AudiobookDetail = ({
           )}
           {position && (
             <div>
-              <ProgressBar
-                value={position.currentPosition}
-                min={0}
-                max={position.mediaDuration}
-              />
+              <div css={styles.bar}>
+                <div
+                  css={styles.barFill}
+                  style={{
+                    width: `${(100 * position.currentPosition) / (position.mediaDuration || 1)}%`,
+                  }}
+                />
+              </div>
               <div css={styles.muted}>
                 {position.prettyNow} of {position.prettyEnd}
               </div>
@@ -259,6 +272,8 @@ export const AudiobookDetail = ({
             <PlayerPicker
               players={players}
               value={targetPlayer}
+              variant={isBesideLibrary ? "buttons" : "menu"}
+              isFullWidth
               onChange={entityId => {
                 setError(null);
                 onChange(entityId);
@@ -267,7 +282,7 @@ export const AudiobookDetail = ({
           </div>
           <button
             type="button"
-            css={[styles.button, styles.buttonPrimary]}
+            css={[shared.button, shared.pill, shared.selected]}
             disabled={isUnavailable || !!pending}
             onClick={() => run("play")}
           >
@@ -280,7 +295,7 @@ export const AudiobookDetail = ({
           </button>
           <button
             type="button"
-            css={styles.button}
+            css={[shared.button, shared.pill, shared.pillRaised]}
             disabled={isUnavailable || !!pending}
             onClick={() => run("restart")}
           >

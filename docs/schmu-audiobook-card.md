@@ -26,8 +26,16 @@ Every option can also be set in the card's visual editor.
 | ----------- | -------- | ---------------------------------------------------------------------------------- |
 | `entity_id` | yes      | Default player. It must be a Music Assistant player entity.                        |
 | `players`   | no       | Players offered in the picker, as entity ids or `entity` + `name` + `sleep_timer`. |
-| `page_size` | no       | Covers per page. Defaults to 8, or 6 when the card is narrower than about 600px.   |
 | `series`    | no       | Series that can't be worked out from the titles. See below.                        |
+
+## Layout
+
+The card adapts to its own size, so the same card works on a wall tablet and a phone:
+
+- **900px and wider:** the library on the left, the player on the right. In a sections dashboard, turn on **Full width** in the card's **Layout** tab.
+- **Narrower:** one at a time. The bar at the bottom of the library opens the player.
+
+A wider card shows more columns of books, and a taller one more rows. When the dashboard doesn't set a height, the card shows two rows. The colours are the card's own, with a dark and a light version that follow Home Assistant's theme.
 
 ## Playing a book
 
@@ -36,9 +44,9 @@ Tap a book to open its details, pick a player, then:
 - **Play** starts the book. Music Assistant decides where it starts. If the book is already on that player, the button pauses or resumes it.
 - **Play again from the start** starts the book, then jumps to the beginning once it is playing.
 
-Either way the card then opens **Now playing**: chapters, progress, back and forward 30 seconds, volume and the sleep timer. The bar at the bottom of the library opens it again.
+Either way the card then shows **Now playing**: chapters, progress, back and forward 30 seconds, volume and the sleep timer. Drag the progress bar to move through the book.
 
-The chosen player is remembered on each device. Progress only appears for a book that is loaded on the chosen player.
+The chosen player is remembered on each device. A book's details show its progress only while it is loaded on the chosen player.
 
 ## Chapters, authors and favourites
 
@@ -48,9 +56,11 @@ It adds:
 
 - the chapter list, for Audiobookshelf books and for files with chapters inside (such as `.m4b`)
 - the author and length on every book's details
+- the **Authors** tab, and authors under the covers
+- **Continue listening**, and a progress bar on books that are part-way through
 - a heart on the details page to add or remove a favourite
 
-Without it, the card shows the progress bar and 30-second buttons only, favourites are read-only, and author and length appear only for a book that is loaded on a player.
+Without it, the card shows the progress bar and 30-second buttons only, favourites are read-only, there is no **Authors** tab or **Continue listening**, and author and length appear only for a book that is loaded on a player.
 
 ## Sleep timer
 

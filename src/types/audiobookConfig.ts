@@ -16,7 +16,6 @@ export const AudiobookCardConfigSchema = type({
   entity_id: "string", // default player
   "name?": "string | null",
   "players?": audiobookPlayerEntry.array(), // explicit player list for the picker
-  "page_size?": "number", // covers per page (default 8, or 6 on narrow cards)
   "series?": audiobookSeriesEntry.array(), // series that titles don't reveal
   "grid_options?": "unknown",
   "visibility?": "unknown",
