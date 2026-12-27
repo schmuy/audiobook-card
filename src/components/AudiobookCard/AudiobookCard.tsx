@@ -1,13 +1,20 @@
 import { css } from "@emotion/react";
 import { useContext, useMemo, useState } from "preact/hooks";
 import { useDebounce, useMeasure } from "@uidotdev/usehooks";
-import { Chip, IconButton, Input, Spinner } from "@components";
+import { Chip, Icon, IconButton, Input, Spinner } from "@components";
 import { CardContext } from "@components/CardContext";
 import { theme } from "@constants";
 import { AudiobookCardConfig, MediaPlayerEntity } from "@types";
-import { cleanAudiobookTitle, getHass, groupAudiobookSeries } from "@utils";
+import {
+  cleanAudiobookTitle,
+  getHasMassCommands,
+  getHass,
+  getLoadedAudiobookUri,
+  groupAudiobookSeries,
+} from "@utils";
 import { AudiobookTile, AudiobookTileProps } from "./AudiobookTile";
 import { AudiobookDetail } from "./AudiobookDetail";
+import { NowPlaying } from "./NowPlaying";
 import { PlayerPicker } from "./PlayerPicker";
 import {
   AudiobookItem,
@@ -87,6 +94,8 @@ const styles = {
   message: css({
     flex: 1,
     display: "flex",
+    flexDirection: "column",
+    gap: 12,
     alignItems: "center",
     justifyContent: "center",
     minHeight: 120,
@@ -97,6 +106,40 @@ const styles = {
     alignItems: "center",
     gap: 8,
     flexShrink: 0,
+  }),
+  retry: css({
+    minHeight: 52,
+    padding: "0 24px",
+    borderRadius: 26,
+    border: `1px solid ${theme.colors.onCardDivider}`,
+    background: "none",
+    color: theme.colors.onCard,
+    font: "inherit",
+    fontWeight: 600,
+    cursor: "pointer",
+  }),
+  nowPlaying: css({
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 52,
+    padding: "0 12px",
+    flexShrink: 0,
+    background: theme.colors.onCardDivider,
+    border: "none",
+    borderRadius: 8,
+    color: theme.colors.onCard,
+    font: "inherit",
+    textAlign: "left",
+    cursor: "pointer",
+    touchAction: "manipulation",
+  }),
+  nowPlayingTitle: css({
+    flex: 1,
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   }),
   muted: css({ color: theme.colors.onCardMuted, fontSize: 13 }),
 };
@@ -119,13 +162,14 @@ export const AudiobookCard = () => {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [selection, setSelection] = useState<AudiobookSelection | null>(null);
+  const [isNowPlaying, setIsNowPlaying] = useState(false);
   const search = useDebounce(query, 400);
   const isWide = (width ?? 0) >= WIDE_CARD_WIDTH;
   const pageSize = config.page_size ?? (isWide ? 8 : 6);
   const isSeriesView = view === "series";
 
   // Series are worked out from the whole library, then filtered here
-  const { items, loading, error } = useAudiobookLibrary(
+  const { items, loading, error, reload } = useAudiobookLibrary(
     isSeriesView ? "all" : shelf,
     isSeriesView ? "" : search
   );
@@ -140,8 +184,12 @@ export const AudiobookCard = () => {
     () =>
       (config.players?.length ? config.players : [config.entity_id]).map(p =>
         typeof p === "string"
-          ? { entity: p, name: null }
-          : { entity: p.entity, name: p.name ?? null }
+          ? { entity: p, name: null, sleepTimer: null }
+          : {
+              entity: p.entity,
+              name: p.name ?? null,
+              sleepTimer: p.sleep_timer ?? null,
+            }
       ),
     [config.players, config.entity_id]
   );
@@ -214,24 +262,37 @@ export const AudiobookCard = () => {
   const safePage = Math.min(page, pageCount - 1);
   const visible = tiles.slice(safePage * pageSize, (safePage + 1) * pageSize);
 
+  const getEmptyMessage = () => {
+    if (search.trim()) return `Nothing matches "${search.trim()}".`;
+    if (isSeriesView) return "No series found.";
+    switch (shelf) {
+      case "recent":
+      case "most_played":
+        return "Nothing has been played yet.";
+      case "favorites":
+        return getHasMassCommands()
+          ? "No favourites yet. Open a book and tap the heart."
+          : "No favourites yet. Add them in Music Assistant.";
+      default:
+        return "There are no audiobooks in Music Assistant yet.";
+    }
+  };
+
   const renderContent = () => {
     if (error) {
       return (
         <div css={[styles.message, styles.muted]}>
-          Could not load audiobooks: {error}
+          <div>Could not load audiobooks: {error}</div>
+          <button type="button" css={styles.retry} onClick={reload}>
+            Try again
+          </button>
         </div>
       );
     }
     if (visible.length === 0) {
       return (
         <div css={[styles.message, styles.muted]}>
-          {loading ? (
-            <Spinner />
-          ) : isSeriesView ? (
-            "No series found."
-          ) : (
-            "No audiobooks found."
-          )}
+          {loading ? <Spinner /> : getEmptyMessage()}
         </div>
       );
     }
@@ -244,6 +305,22 @@ export const AudiobookCard = () => {
     );
   };
 
+  if (isNowPlaying) {
+    return (
+      <ha-card css={styles.card}>
+        <div css={styles.root} ref={sizeRef}>
+          <NowPlaying
+            isWide={isWide}
+            onBack={() => setIsNowPlaying(false)}
+            players={players}
+            value={targetPlayer}
+            onChange={setTargetPlayer}
+          />
+        </div>
+      </ha-card>
+    );
+  }
+
   if (selection) {
     return (
       <ha-card css={styles.card}>
@@ -253,6 +330,11 @@ export const AudiobookCard = () => {
             selection={selection}
             isWide={isWide}
             onBack={() => setSelection(null)}
+            onFavoriteChange={reload}
+            onPlaying={() => {
+              setSelection(null);
+              setIsNowPlaying(true);
+            }}
             players={players}
             targetPlayer={targetPlayer}
             onChange={setTargetPlayer}
@@ -353,10 +435,27 @@ export const AudiobookCard = () => {
             onChange={setTargetPlayer}
           />
         </div>
-        {player?.state === "playing" && (
-          <div css={styles.muted}>
-            Now playing: {player.attributes.media_title}
-          </div>
+        {(!player || player.state === "unavailable") && (
+          <div css={styles.muted}>The chosen player is not available.</div>
+        )}
+        {player && getLoadedAudiobookUri(player) && (
+          <button
+            type="button"
+            css={styles.nowPlaying}
+            onClick={() => setIsNowPlaying(true)}
+          >
+            <Icon
+              size="small"
+              icon={
+                player.state === "playing" ? "mdi:volume-high" : "mdi:pause"
+              }
+            />
+            <span css={styles.nowPlayingTitle}>
+              {player.state === "playing" ? "Now playing" : "Paused"}:{" "}
+              {cleanAudiobookTitle(player.attributes.media_title ?? "").title}
+            </span>
+            <Icon size="small" icon="mdi:chevron-right" />
+          </button>
         )}
       </div>
     </ha-card>

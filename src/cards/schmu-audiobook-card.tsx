@@ -2,12 +2,17 @@ import { AudiobookCard } from "@components";
 import { AudiobookCardConfig, HomeAssistant, MediaPlayerEntity } from "@types";
 import { CardWrapper } from "@wrappers";
 import { FC } from "preact/compat";
-import { getDidMediaPlayerUpdate } from "@utils";
+import { getAudiobookCardForm, getDidMediaPlayerUpdate } from "@utils";
 
 const getPlayerIds = (config: AudiobookCardConfig) => [
   config.entity_id,
   ...(config.players ?? []).map(p => (typeof p === "string" ? p : p.entity)),
 ];
+
+const getTimerIds = (config: AudiobookCardConfig) =>
+  (config.players ?? []).flatMap(p =>
+    typeof p !== "string" && p.sleep_timer ? [p.sleep_timer] : []
+  );
 
 class SchmuAudiobookCardWrapper extends CardWrapper<AudiobookCardConfig> {
   Card: FC<{ className?: string }> = AudiobookCard;
@@ -17,6 +22,13 @@ class SchmuAudiobookCardWrapper extends CardWrapper<AudiobookCardConfig> {
     hass: HomeAssistant | null
   ) => {
     if (!hass || !prevHass || !this.config) return true;
+    if (
+      getTimerIds(this.config).some(
+        id => prevHass.states[id] !== hass.states[id]
+      )
+    ) {
+      return true;
+    }
     return getPlayerIds(this.config).some(id => {
       const prev = prevHass.states[id] as MediaPlayerEntity;
       const next = hass.states[id] as MediaPlayerEntity;
@@ -33,6 +45,10 @@ class SchmuAudiobookCardWrapper extends CardWrapper<AudiobookCardConfig> {
       throw new Error("You need to define an entity_id");
     }
     this.config = config;
+  }
+
+  static getConfigForm() {
+    return getAudiobookCardForm();
   }
 
   static getStubConfig(hass: HomeAssistant) {

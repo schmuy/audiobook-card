@@ -15,6 +15,16 @@ export const getIsAudiobookActive = (
   player?.attributes.media_content_id === uri &&
   ["playing", "paused", "buffering"].includes(player.state);
 
+/** The audiobook a player has loaded, even if it has stopped */
+export const getLoadedAudiobookUri = (
+  player: MediaPlayerEntity | undefined
+) => {
+  const uri = player?.attributes.media_content_id;
+  return uri?.includes("://audiobook/") && player?.state !== "unavailable"
+    ? uri
+    : null;
+};
+
 const waitUntilPlaying = async (entityId: string, uri: string) => {
   const deadline = Date.now() + START_TIMEOUT;
   while (Date.now() < deadline) {
@@ -27,12 +37,13 @@ const waitUntilPlaying = async (entityId: string, uri: string) => {
     }
     await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL));
   }
-  throw new Error("The book did not start, so it could not go to the start");
+  throw new Error("The book did not start");
 };
 
 /**
  * Plays a book. Where it starts is up to Music Assistant, unless `fromStart`
  * is set: its play action has no start position, so that seeks once playing.
+ * Resolves when the book is playing.
  */
 export const playAudiobook = async ({
   entityId,
@@ -69,8 +80,6 @@ export const playAudiobook = async ({
     media_id: uri,
     enqueue: "replace",
   });
-  if (fromStart) {
-    await waitUntilPlaying(entityId, uri);
-    await seekToStart();
-  }
+  await waitUntilPlaying(entityId, uri);
+  if (fromStart) await seekToStart();
 };

@@ -7,13 +7,17 @@ import {
   cleanAudiobookTitle,
   computeTrackPosition,
   formatTrackTime,
+  getErrorMessage,
+  getHasMassCommands,
   getHass,
   getIsAudiobookActive,
   playAudiobook,
+  setAudiobookFavorite,
 } from "@utils";
 import { AudiobookCover } from "./AudiobookCover";
 import { PlayerPicker, PlayerPickerProps } from "./PlayerPicker";
 import { AudiobookSelection } from "./types";
+import { useAudiobookInfo } from "./useAudiobookInfo";
 
 const styles = {
   root: css({
@@ -23,6 +27,13 @@ const styles = {
     flexDirection: "column",
     gap: 12,
   }),
+  header: css({
+    display: "flex",
+    justifyContent: "space-between",
+    flexShrink: 0,
+  }),
+  headerButton: css({ minWidth: 52, minHeight: 52 }),
+  favorite: css({ color: "#f2b04c" }),
   body: css({
     flex: 1,
     minHeight: 0,
@@ -88,25 +99,27 @@ export type AudiobookDetailProps = {
   selection: AudiobookSelection;
   isWide: boolean;
   onBack: () => void;
+  /** Called when the book has started from here */
+  onPlaying: () => void;
+  onFavoriteChange: () => void;
 } & Omit<PlayerPickerProps, "value"> & { targetPlayer: string };
 
 type Action = "play" | "restart";
-
-const getErrorMessage = (e: unknown) =>
-  e && typeof e === "object" && "message" in e
-    ? String(e.message)
-    : "Unknown error";
 
 export const AudiobookDetail = ({
   selection: { book, series },
   isWide,
   onBack,
+  onPlaying,
+  onFavoriteChange,
   players,
   targetPlayer,
   onChange,
 }: AudiobookDetailProps) => {
   const [pending, setPending] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [favorite, setFavorite] = useState(!!book.favorite);
+  const { info } = useAudiobookInfo(book.uri);
   const [, setTick] = useState(0);
   const backRef = useRef<HTMLButtonElement>(null);
 
@@ -121,12 +134,21 @@ export const AudiobookDetail = ({
   const isPlaying = isActive && player?.state !== "paused";
   const position = isActive && player ? computeTrackPosition(player) : null;
 
-  // Music Assistant only gives author and length for a book on a player
+  // Without the add-on, only a book on a player has an author and length
   const loadedOn = players
     .map(p => states[p.entity])
     .find(p => p?.attributes.media_content_id === book.uri);
-  const author = loadedOn?.attributes.media_artist;
-  const duration = loadedOn?.attributes.media_duration;
+  const author = info?.author ?? loadedOn?.attributes.media_artist;
+  const duration = info?.duration ?? loadedOn?.attributes.media_duration;
+
+  // Starting takes a while; don't pull someone back who has moved on
+  const isMounted = useRef(true);
+  useEffect(
+    () => () => {
+      isMounted.current = false;
+    },
+    []
+  );
 
   useEffect(() => backRef.current?.focus(), []);
 
@@ -159,11 +181,24 @@ export const AudiobookDetail = ({
           uri: book.uri,
           fromStart: action === "restart",
         });
+        if (isMounted.current) onPlaying();
       }
     } catch (e) {
-      setError(getErrorMessage(e));
+      setError(`Could not play: ${getErrorMessage(e)}`);
     } finally {
       setPending(null);
+    }
+  };
+
+  const toggleFavorite = async () => {
+    setError(null);
+    setFavorite(!favorite);
+    try {
+      await setAudiobookFavorite(book.uri, !favorite);
+      onFavoriteChange();
+    } catch (e) {
+      setFavorite(favorite);
+      setError(`Could not change the favourite: ${getErrorMessage(e)}`);
     }
   };
 
@@ -176,14 +211,26 @@ export const AudiobookDetail = ({
 
   return (
     <div css={styles.root}>
-      <IconButton
-        ref={backRef}
-        style={{ minWidth: 44, minHeight: 44, alignSelf: "flex-start" }}
-        icon="mdi:arrow-left"
-        size="small"
-        aria-label="Back to library"
-        onClick={onBack}
-      />
+      <div css={styles.header}>
+        <IconButton
+          ref={backRef}
+          css={styles.headerButton}
+          icon="mdi:arrow-left"
+          size="small"
+          aria-label="Back to library"
+          onClick={onBack}
+        />
+        {getHasMassCommands() && (
+          <IconButton
+            css={[styles.headerButton, favorite && styles.favorite]}
+            icon={favorite ? "mdi:heart" : "mdi:heart-outline"}
+            size="small"
+            aria-label="Favourite"
+            aria-pressed={favorite}
+            onClick={toggleFavorite}
+          />
+        )}
+      </div>
       <div css={[styles.body, isWide && styles.bodyWide]}>
         <AudiobookCover
           css={[styles.cover, isWide && styles.coverWide]}
@@ -245,9 +292,7 @@ export const AudiobookDetail = ({
             Play again from the start
           </button>
           <div role="status" css={styles.error}>
-            {isUnavailable
-              ? "This player is not available."
-              : error && `Could not play: ${error}`}
+            {isUnavailable ? "This player is not available." : error}
           </div>
         </div>
       </div>

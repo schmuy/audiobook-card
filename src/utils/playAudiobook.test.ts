@@ -25,7 +25,10 @@ describe("playAudiobook", () => {
 
   it("replaces the queue with the book", async () => {
     setPlayer("idle");
-    await playAudiobook({ entityId, uri });
+    const done = playAudiobook({ entityId, uri });
+    setPlayer("playing", uri);
+    await jest.advanceTimersByTimeAsync(300);
+    await done;
     expect(callService.mock.calls).toEqual([
       [
         "music_assistant",

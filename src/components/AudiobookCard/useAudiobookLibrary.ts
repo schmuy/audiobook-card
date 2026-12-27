@@ -1,30 +1,35 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
-import { getHass } from "@utils";
+import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
+import { clearHassMessageCache } from "@utils/getHassMessageWithCache";
+import { getConfigEntryId } from "@utils";
 import { useHassMessagePromise } from "@hooks/useHassMessagePromise";
 import { AudiobookItem, AudiobookShelf } from "./types";
+
+// A wall tablet has nobody to press "Try again" after a restart
+const RETRY_INTERVAL = 30000;
 
 const useMaConfigEntryId = () => {
   const [entryId, setEntryId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const lookup = useCallback(
+    () =>
+      getConfigEntryId("music_assistant")
+        .then(id => {
+          setEntryId(id);
+          setError(id ? null : "Music Assistant is not set up or not running");
+        })
+        .catch(e => {
+          console.error("Could not find Music Assistant entry", e);
+          setError("Home Assistant did not answer");
+        }),
+    []
+  );
+
   useEffect(() => {
-    getHass()
-      .callApi<{ domain: string; state: string; entry_id: string }[]>(
-        "GET",
-        "config/config_entries/entry"
-      )
-      .then(entries => {
-        const entry = entries.find(
-          e => e.domain === "music_assistant" && e.state === "loaded"
-        );
-        if (entry) setEntryId(entry.entry_id);
-        else setError("Music Assistant is not set up or not running");
-      })
-      .catch(e => {
-        console.error("Could not find Music Assistant entry", e);
-        setError("could not look up Music Assistant");
-      });
-  }, []);
-  return { entryId, error };
+    lookup();
+  }, [lookup]);
+
+  return { entryId, error, lookup };
 };
 
 const shelfQuery = (
@@ -43,7 +48,11 @@ const shelfQuery = (
 };
 
 export const useAudiobookLibrary = (shelf: AudiobookShelf, search: string) => {
-  const { entryId: configEntryId, error: entryError } = useMaConfigEntryId();
+  const {
+    entryId: configEntryId,
+    error: entryError,
+    lookup,
+  } = useMaConfigEntryId();
 
   const message = useMemo(
     () =>
@@ -65,16 +74,42 @@ export const useAudiobookLibrary = (shelf: AudiobookShelf, search: string) => {
     [configEntryId, shelf, search]
   );
 
-  const { data, loading, error } = useHassMessagePromise<{
+  // A stable object keeps `refetch` stable, and with it the retry timer
+  const options = useMemo(
+    () => ({ enabled: !!message, staleTime: 60000 }),
+    [message]
+  );
+
+  const {
+    data,
+    loading,
+    error: libraryError,
+    refetch,
+  } = useHassMessagePromise<{
     items: AudiobookItem[];
-  }>(message, { enabled: !!message, staleTime: 60000 });
+  }>(message, options);
+
+  const error = entryError ?? libraryError;
+
+  const reload = useCallback(() => {
+    clearHassMessageCache(); // the other shelves may have changed too
+    if (configEntryId) refetch();
+    else lookup();
+  }, [configEntryId, refetch, lookup]);
+
+  useEffect(() => {
+    if (!error) return;
+    const interval = setInterval(reload, RETRY_INTERVAL);
+    return () => clearInterval(interval);
+  }, [error, reload]);
 
   return useMemo(
     () => ({
       items: data?.items ?? [],
       loading: loading || (!configEntryId && !entryError),
-      error: entryError ?? error,
+      error,
+      reload,
     }),
-    [data, loading, error, configEntryId, entryError]
+    [data, loading, error, configEntryId, entryError, reload]
   );
 };

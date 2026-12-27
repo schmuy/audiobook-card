@@ -10,7 +10,11 @@ export type AudiobookItem = {
   version?: string;
 };
 
-export type AudiobookPlayer = { entity: string; name: string | null };
+export type AudiobookPlayer = {
+  entity: string;
+  name: string | null;
+  sleepTimer: string | null;
+};
 
 export type AudiobookSelection = {
   book: AudiobookItem;

@@ -7,6 +7,7 @@ import { useCallback } from "preact/hooks";
 export type VolumeSliderProps = {
   entityId: string;
   useVolumeUpDownForSteps?: boolean;
+  step?: number;
   syncGroupChildren: boolean;
 } & Omit<
   SliderProps,

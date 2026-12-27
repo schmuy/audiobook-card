@@ -3,6 +3,7 @@ import { type } from "arktype";
 export const audiobookPlayerEntry = type({
   entity: "string",
   "name?": "string | null",
+  "sleep_timer?": "string | null", // timer entity that pauses this player
 }).or("string");
 
 export const audiobookSeriesEntry = type({

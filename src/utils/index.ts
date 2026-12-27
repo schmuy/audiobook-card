@@ -33,3 +33,8 @@ export * from "./transferMaQueue";
 export * from "./cleanAudiobookTitle";
 export * from "./groupAudiobookSeries";
 export * from "./playAudiobook";
+export * from "./audiobookChapters";
+export * from "./getErrorMessage";
+export * from "./audiobookInfo";
+export * from "./getConfigEntryId";
+export * from "./getAudiobookCardForm";
