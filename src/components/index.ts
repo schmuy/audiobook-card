@@ -1,5 +1,6 @@
 export * from "./AdditionalActionsMenu";
 export * from "./AlbumArt";
+export * from "./AudiobookCard";
 export * from "./CardContext";
 export * from "./Chip";
 export * from "./EmotionContextProvider";

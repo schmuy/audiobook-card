@@ -5,3 +5,4 @@ export * from "./ha";
 export * from "./lyrionCli";
 export * from "./mediaPlayerEntity";
 export * from "./queue";
+export * from "./audiobookConfig";
