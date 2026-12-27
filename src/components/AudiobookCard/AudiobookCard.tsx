@@ -43,7 +43,10 @@ const styles = {
     boxSizing: "border-box",
     color: theme.colors.onCard,
   }),
-  search: css({ flexShrink: 0, "& input": { minHeight: 44 } }),
+  search: css({
+    flexShrink: 0,
+    "& input": { boxSizing: "border-box", minHeight: 44 },
+  }),
   tabs: css({ display: "flex", gap: 8, flexShrink: 0 }),
   tab: css({
     flex: 1,

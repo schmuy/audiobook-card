@@ -18,9 +18,10 @@ const styles = {
       inset: 0,
       width: "100%",
       height: "100%",
-      objectFit: "cover",
+      objectFit: "contain",
     },
   }),
+  rootWithImage: css({ backgroundColor: "transparent" }),
   fallbackTitle: css({
     padding: 8,
     fontSize: 13,
@@ -46,9 +47,14 @@ export const AudiobookCover = ({
 }: AudiobookCoverProps) => {
   const [failedImage, setFailedImage] = useState<string | null>(null);
 
+  const hasImage = !!image && image !== failedImage;
+
   return (
-    <div css={styles.root} className={className}>
-      {image && image !== failedImage ? (
+    <div
+      css={[styles.root, hasImage && styles.rootWithImage]}
+      className={className}
+    >
+      {hasImage ? (
         <img
           src={image}
           alt=""

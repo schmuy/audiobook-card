@@ -32,13 +32,13 @@ const styles = {
   }),
   bodyWide: css({ flexDirection: "row", gap: 24, alignItems: "center" }),
   cover: css({
-    flex: 1,
-    minHeight: 160,
     width: "100%",
-    "& img": { objectFit: "contain" },
+    aspectRatio: "1",
+    flex: "0 1 auto",
+    minHeight: 160,
+    maxHeight: 360,
   }),
-  coverWide: css({ alignSelf: "stretch" }),
-  coverWithImage: css({ backgroundColor: "transparent" }),
+  coverWide: css({ flex: 1, maxHeight: "100%" }),
   info: css({
     display: "flex",
     flexDirection: "column",
@@ -186,11 +186,7 @@ export const AudiobookDetail = ({
       />
       <div css={[styles.body, isWide && styles.bodyWide]}>
         <AudiobookCover
-          css={[
-            styles.cover,
-            isWide && styles.coverWide,
-            !!book.image && styles.coverWithImage,
-          ]}
+          css={[styles.cover, isWide && styles.coverWide]}
           title={title}
           image={book.image}
         />

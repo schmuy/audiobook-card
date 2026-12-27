@@ -19,7 +19,13 @@ const styles = {
     cursor: "pointer",
     touchAction: "manipulation",
   }),
-  cover: css({ width: "100%", flex: 1, minHeight: 80 }),
+  // Square like audiobook art, shrinking only when the card is short
+  cover: css({
+    width: "100%",
+    aspectRatio: "1",
+    flex: "0 1 auto",
+    minHeight: 80,
+  }),
   badge: css({
     position: "absolute",
     top: 4,
