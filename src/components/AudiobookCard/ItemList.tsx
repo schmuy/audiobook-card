@@ -51,7 +51,7 @@ const styles = {
     boxSizing: "border-box",
     background: "none",
     borderRadius: 12,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: 600,
     textAlign: "left",
     "&:focus-visible": {
@@ -68,14 +68,14 @@ const styles = {
     width: 26,
     flexShrink: 0,
     display: "flex",
-    fontSize: 14,
+    fontSize: 13,
     fontVariantNumeric: "tabular-nums",
   }),
   numberMuted: css({ color: theme.colors.onCardMuted }),
   title: css({ flex: 1 }),
   aside: css({
     color: theme.colors.onCardMuted,
-    fontSize: 13,
+    fontSize: 12,
     fontVariantNumeric: "tabular-nums",
   }),
 };

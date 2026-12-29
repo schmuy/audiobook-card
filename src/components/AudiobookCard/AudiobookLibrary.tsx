@@ -1,12 +1,13 @@
 import { css } from "@emotion/react";
 import { ComponentChildren } from "preact";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useDebounce, useMeasure } from "@uidotdev/usehooks";
 import { Icon, Input, Spinner } from "@components";
 import { theme } from "@constants";
 import { AudiobookCardConfig } from "@types";
 import {
   AUDIOBOOK_GRID_GAP,
+  AUDIOBOOK_LIST_GAP,
   cleanAudiobookTitle,
   getAudiobookGrid,
   getAudiobookList,
@@ -143,12 +144,21 @@ const styles = {
     flexShrink: 0,
   }),
   // Its height comes from the card, never from the covers inside
-  gridArea: css({ minHeight: 0, overflow: "hidden" }),
+  gridArea: css({
+    minHeight: 0,
+    overflowX: "hidden",
+    overflowY: "auto",
+    scrollbarWidth: "thin",
+    scrollbarColor: `${colors.raised} transparent`,
+    // A scrollbar that comes and goes would change the number of columns
+    scrollbarGutter: "stable",
+  }),
   grid: css({
     display: "grid",
     gap: AUDIOBOOK_GRID_GAP,
     alignContent: "start",
   }),
+  gridList: css({ rowGap: AUDIOBOOK_LIST_GAP }),
   message: css({
     flex: 1,
     display: "flex",
@@ -159,16 +169,6 @@ const styles = {
     minHeight: 120,
     textAlign: "center",
     color: theme.colors.onCardMuted,
-  }),
-  footer: css({
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 16,
-    flexShrink: 0,
-    color: theme.colors.onCardMuted,
-    fontSize: 14,
-    fontVariantNumeric: "tabular-nums",
   }),
 };
 
@@ -213,20 +213,16 @@ export const AudiobookLibrary = ({
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [isList, setIsList] = useState(() => readStored(LAYOUT_KEY) === "list");
   const [query, setQuery] = useState("");
-  // The first book shown, so a resize keeps the place in the list
-  const [offset, setOffset] = useState(0);
   const search = useDebounce(query, 400);
   const isBooksView = view === "books";
   const isWide = (size.width ?? 0) >= WIDE_LIBRARY_WIDTH;
 
-  // Keep the last size while hidden, when everything measures 0
-  const lastGridSize = useRef(gridSize);
-  if (gridSize.width) lastGridSize.current = gridSize;
+  // Keep the last width while hidden, when everything measures 0
+  const lastGridWidth = useRef(gridSize.width);
+  if (gridSize.width) lastGridWidth.current = gridSize.width;
   const grid = (isList ? getAudiobookList : getAudiobookGrid)(
-    lastGridSize.current.width,
-    lastGridSize.current.height
+    lastGridWidth.current
   );
-  const pageSize = grid.columns * grid.rows;
 
   const whole = useAudiobookLibrary("all", "");
   // Series, authors and progress are worked out from the whole library
@@ -362,15 +358,22 @@ export const AudiobookLibrary = ({
         image: g.entries.find(e => e.book.image)?.book.image ?? null,
         onClick: () => {
           setOpenGroup(g.name);
-          setOffset(0);
         },
       }));
   };
 
   const tiles = getTiles();
-  const pageCount = Math.max(1, Math.ceil(tiles.length / pageSize));
-  const page = Math.min(Math.floor(offset / pageSize), pageCount - 1);
-  const visible = tiles.slice(page * pageSize, (page + 1) * pageSize);
+
+  // Every tab, shelf, group and search keeps its own place in the list
+  const scrollKey = [view, shelf, openGroup, needle, isList].join("|");
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrollTops = useRef(new Map<string, number>());
+  const hasTiles = tiles.length > 0;
+  const isVisible = !!size.width;
+  useLayoutEffect(() => {
+    if (!scrollerRef.current || !isVisible) return;
+    scrollerRef.current.scrollTop = scrollTops.current.get(scrollKey) ?? 0;
+  }, [scrollKey, hasTiles, isVisible]);
 
   const getEmptyMessage = () => {
     if (needle) return `Nothing matches "${search.trim()}".`;
@@ -407,7 +410,7 @@ export const AudiobookLibrary = ({
         </div>
       );
     }
-    if (visible.length === 0) {
+    if (!hasTiles) {
       return (
         <div css={styles.message}>
           {loading ? <Spinner /> : getEmptyMessage()}
@@ -416,17 +419,22 @@ export const AudiobookLibrary = ({
     }
     return (
       <div
-        ref={gridRef}
+        ref={scrollerRef}
         css={styles.gridArea}
         style={{ flex: `1 1 ${grid.autoHeight}px` }}
+        onScroll={e => {
+          const { clientHeight, scrollTop } = e.currentTarget;
+          if (clientHeight) scrollTops.current.set(scrollKey, scrollTop);
+        }}
       >
         <div
-          css={styles.grid}
+          ref={gridRef}
+          css={[styles.grid, isList && styles.gridList]}
           style={{
             gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`,
           }}
         >
-          {visible.map(({ key, ...tile }) => (
+          {tiles.map(({ key, ...tile }) => (
             <AudiobookTile
               key={key}
               {...tile}
@@ -445,18 +453,6 @@ export const AudiobookLibrary = ({
   };
   const layoutLabel = isList ? "Show as thumbnails" : "Show as a list";
 
-  const renderPageButton = (label: string, icon: string, target: number) => (
-    <button
-      type="button"
-      css={[shared.button, shared.pill, styles.round]}
-      aria-label={label}
-      disabled={target < 0 || target >= pageCount}
-      onClick={() => setOffset(target * pageSize)}
-    >
-      <Icon size="small" icon={icon} />
-    </button>
-  );
-
   return (
     <div css={styles.root} ref={sizeRef}>
       {header}
@@ -474,7 +470,6 @@ export const AudiobookLibrary = ({
               onChange={value => {
                 setQuery(value);
                 setOpenGroup(null);
-                setOffset(0);
               }}
               loading={loading}
             />
@@ -512,7 +507,6 @@ export const AudiobookLibrary = ({
                 onClick={() => {
                   setView(v.id);
                   setOpenGroup(null);
-                  setOffset(0);
                 }}
               >
                 {v.label}
@@ -544,7 +538,6 @@ export const AudiobookLibrary = ({
               ]}
               onClick={() => {
                 setShelf(s.id);
-                setOffset(0);
               }}
             >
               {s.id === "favorites" ? (
@@ -569,7 +562,6 @@ export const AudiobookLibrary = ({
             aria-label={`Back to all ${view}`}
             onClick={() => {
               setOpenGroup(null);
-              setOffset(0);
             }}
           >
             <Icon size="small" icon="mdi:chevron-left" />
@@ -578,13 +570,6 @@ export const AudiobookLibrary = ({
         </div>
       )}
       {renderContent()}
-      <div css={styles.footer}>
-        {renderPageButton("Previous page", "mdi:chevron-left", page - 1)}
-        <span>
-          {page + 1} / {pageCount}
-        </span>
-        {renderPageButton("Next page", "mdi:chevron-right", page + 1)}
-      </div>
       {children}
     </div>
   );

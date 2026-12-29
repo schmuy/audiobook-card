@@ -68,7 +68,7 @@ export const useAudiobookLibrary = (
             service_data: {
               config_entry_id: configEntryId,
               media_type: mediaType,
-              limit: 200,
+              limit: 500,
               ...shelfQuery(shelf),
               ...(search ? { search } : {}),
             },

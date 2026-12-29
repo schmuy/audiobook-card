@@ -8,6 +8,7 @@ describe("getAudiobookCardForm", () => {
   it("covers and labels every option", () => {
     expect(form.schema.map(f => f.name)).toEqual([
       "entity_id",
+      "title",
       "players",
       "series",
     ]);

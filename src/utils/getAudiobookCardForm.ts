@@ -4,12 +4,15 @@ type Field = { name: string };
 
 const labels: Record<string, string> = {
   entity_id: "Default player",
+  title: "Title",
   players: "Players to choose from",
   series: "Extra series",
 };
 
 const helpers: Record<string, string> = {
   entity_id: "A Music Assistant player.",
+  title:
+    'Shown above the library on narrow cards. Leave empty for "Audiobooks".',
   players:
     "Leave empty to use only the default player. A sleep timer needs a timer helper and an automation; see the card's documentation.",
   series:
@@ -26,6 +29,7 @@ const player = {
 export const getAudiobookCardForm = () => ({
   schema: [
     { name: "entity_id", required: true, selector: player },
+    { name: "title", selector: { text: {} } },
     {
       name: "players",
       selector: {

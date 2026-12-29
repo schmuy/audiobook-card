@@ -42,6 +42,11 @@ const CHAPTER_END_MARGIN = 2;
 // How long to trust a seek before the player reports its new position
 const SEEK_TIMEOUT = 5000;
 
+// Between the sizes that Icon offers
+const getIconStyle = (size: number) => ({
+  "&& ha-icon": { "--mdc-icon-size": `${size}px`, width: size, height: size },
+});
+
 const styles = {
   root: css({
     flex: 1,
@@ -80,7 +85,7 @@ const styles = {
     // Keeps the title in place, however many lines there are
     alignItems: "flex-start",
     // Room for a title of two lines, so a shorter one doesn't move the rest
-    minHeight: 154,
+    minHeight: 146,
     flexShrink: 0,
     gap: 16,
     textAlign: "left",
@@ -89,8 +94,8 @@ const styles = {
   textBeside: css({ flex: 1 }),
   title: css({
     margin: 0,
-    fontSize: 22,
-    lineHeight: "27px",
+    fontSize: 18,
+    lineHeight: "23px",
     fontWeight: 700,
     overflow: "hidden",
     display: "-webkit-box",
@@ -98,7 +103,7 @@ const styles = {
     WebkitBoxOrient: "vertical",
   }),
   author: css({ color: theme.colors.onCardMuted, marginTop: 2 }),
-  chapter: css({ color: colors.accentText, fontWeight: 600, marginTop: 2 }),
+  chapter: css({ color: colors.accentText, fontWeight: 600, marginTop: 4 }),
   // Outlined and without a handle, to set it apart from the sliders
   bookBar: css({
     height: 9,
@@ -153,13 +158,14 @@ const styles = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    width: 58,
-    height: 58,
+    width: 46,
+    height: 46,
     padding: 0,
     borderRadius: "50%",
     background: colors.raised,
+    ...getIconStyle(26),
   }),
-  controlMain: css({ width: 76, height: 76 }),
+  controlMain: css({ width: 61, height: 61, ...getIconStyle(38) }),
   volume: css({
     display: "flex",
     alignItems: "center",
@@ -436,11 +442,6 @@ const Playback = ({
           )}
           <h2 css={styles.title}>{title}</h2>
           {author && <div css={[styles.author, shared.ellipsis]}>{author}</div>}
-          {(chapterLabel || loading) && (
-            <div css={[styles.chapter, shared.ellipsis]}>
-              {chapterLabel || "\u00a0"}
-            </div>
-          )}
           {(chapter || isLoadingBook) && (
             <>
               <div
@@ -461,6 +462,11 @@ const Playback = ({
                 <span>{formatTrackTime(duration - position)} left in book</span>
               </div>
             </>
+          )}
+          {(chapterLabel || loading) && (
+            <div css={[styles.chapter, shared.ellipsis]}>
+              {chapterLabel || "\u00a0"}
+            </div>
           )}
         </div>
       </div>

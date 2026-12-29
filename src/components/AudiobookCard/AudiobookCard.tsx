@@ -21,7 +21,7 @@ import { AudiobookDetail } from "./AudiobookDetail";
 import { AudiobookLibrary } from "./AudiobookLibrary";
 import { MiniPlayer } from "./MiniPlayer";
 import { NowPlaying } from "./NowPlaying";
-import { colors, palettes } from "./palette";
+import { colors, palettes, shared } from "./palette";
 import { getPlayerName, PlayerPicker } from "./PlayerPicker";
 import { AudiobookSelection } from "./types";
 import { SeasonDetail } from "./SeasonDetail";
@@ -72,6 +72,9 @@ const styles = {
     flexShrink: 0,
   }),
   heading: css({
+    // A long title gives way to the player picker
+    flex: "1 1 0",
+    minWidth: 80,
     margin: 0,
     fontSize: 24,
     lineHeight: "30px",
@@ -198,7 +201,7 @@ export const AudiobookCard = () => {
         ]}
         ref={sizeRef}
       >
-        {/* Stays in place behind the other views, to keep page and search */}
+        {/* Stays in place behind the other views, to keep its place and search */}
         <div css={[styles.library, !isSplit && !!front && styles.hidden]}>
           <AudiobookLibrary
             seriesRules={config.series}
@@ -208,7 +211,9 @@ export const AudiobookCard = () => {
             header={
               !isSplit && (
                 <div css={styles.header}>
-                  <h2 css={styles.heading}>Audiobooks</h2>
+                  <h2 css={[shared.ellipsis, styles.heading]}>
+                    {config.title || "Audiobooks"}
+                  </h2>
                   <PlayerPicker value={targetPlayer} {...pickerProps} />
                 </div>
               )

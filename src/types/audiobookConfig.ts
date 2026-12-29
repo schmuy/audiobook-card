@@ -15,6 +15,7 @@ export const AudiobookCardConfigSchema = type({
   type: "string",
   entity_id: "string", // default player
   "name?": "string | null",
+  "title?": "string | null", // heading above the library
   "players?": audiobookPlayerEntry.array(), // explicit player list for the picker
   "series?": audiobookSeriesEntry.array(), // series that titles don't reveal
   "grid_options?": "unknown",

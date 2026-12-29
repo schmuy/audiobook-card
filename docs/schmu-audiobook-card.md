@@ -25,6 +25,7 @@ Every option can also be set in the card's visual editor.
 | Option      | Required | Description                                                                        |
 | ----------- | -------- | ---------------------------------------------------------------------------------- |
 | `entity_id` | yes      | Default player. It must be a Music Assistant player entity.                        |
+| `title`     | no       | Heading above the library on narrow cards. Without it: Audiobooks.                 |
 | `players`   | no       | Players offered in the picker, as entity ids or `entity` + `name` + `sleep_timer`. |
 | `series`    | no       | Series that can't be worked out from the titles. See below.                        |
 
@@ -35,7 +36,7 @@ The card adapts to its own size, so the same card works on a wall tablet and a p
 - **900px and wider:** the library on the left, the player on the right. In a sections dashboard, turn on **Full width** in the card's **Layout** tab.
 - **Narrower:** one at a time. The bar at the bottom of the library opens the player. If an audiobook is already playing on one of the players, the card starts on the player instead.
 
-A wider card shows more columns of books, and a taller one more rows. When the dashboard doesn't set a height, the card shows two rows. The colours are the card's own, with a dark and a light version that follow Home Assistant's theme.
+A wider card shows more columns of books, and a taller one more rows. Scroll for the rest. When the dashboard doesn't set a height, the card shows a little over two rows. The colours are the card's own, with a dark and a light version that follow Home Assistant's theme.
 
 The button beside the search box switches the library between covers and a list. The choice is remembered on each device.
 
