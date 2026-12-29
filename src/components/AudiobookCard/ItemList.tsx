@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { Icon } from "@components";
 import { theme } from "@constants";
 import { colors, shared, TOUCH } from "./palette";
+import { useOnShown } from "./useOnShown";
 
 /** Shared with what takes the list's place, so that nothing moves */
 export const itemListSpace = css({
@@ -111,13 +112,15 @@ export const ItemList = ({
   const listRef = useRef<HTMLOListElement>(null);
 
   // Not scrollIntoView, which would also scroll the dashboard
-  useLayoutEffect(() => {
+  const showCurrent = () => {
     const list = listRef.current;
     const item = list?.children[currentIndex] as HTMLElement | undefined;
     if (!list || !item) return;
     list.scrollTop =
       item.offsetTop - (list.clientHeight - item.offsetHeight) / 2;
-  }, [items.length, currentIndex]);
+  };
+  useLayoutEffect(showCurrent, [items.length, currentIndex]);
+  useOnShown(showCurrent);
 
   return (
     <div css={[itemListSpace, styles.root, isBoxed && styles.boxed]}>

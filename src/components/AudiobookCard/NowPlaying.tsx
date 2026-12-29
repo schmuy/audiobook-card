@@ -90,7 +90,8 @@ const styles = {
     gap: 16,
     textAlign: "left",
   }),
-  coverBeside: css({ height: 128, width: 128, flex: "none" }),
+  // Smaller on a narrow panel, where the times need the width
+  coverBeside: css({ height: "auto", width: "min(128px, 32%)", flex: "none" }),
   textBeside: css({ flex: 1 }),
   title: css({
     margin: 0,
@@ -103,7 +104,7 @@ const styles = {
     WebkitBoxOrient: "vertical",
   }),
   author: css({ color: theme.colors.onCardMuted, marginTop: 2 }),
-  chapter: css({ color: colors.accentText, fontWeight: 600, marginTop: 4 }),
+  chapter: css({ color: colors.accentText, fontWeight: 600, marginTop: 2 }),
   // Outlined and without a handle, to set it apart from the sliders
   bookBar: css({
     height: 9,
@@ -122,6 +123,7 @@ const styles = {
     color: theme.colors.onCardMuted,
     fontSize: 12,
     lineHeight: "16px",
+    whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
   }),
   times: css({
@@ -379,14 +381,10 @@ const Playback = ({
   const elapsed = Math.max(0, Math.min(position - start, length));
   // Not the whole book first, only to jump to the chapter once we know it
   const isLoadingBook = loading && !isStory;
-  // "Chapter 11 of 16 · Chapter 10" would only confuse
-  const chapterLabel =
+  const partLabel =
     storyIndex >= 0
       ? `Story ${storyIndex + 1} of ${stories.length}`
-      : chapter &&
-        (/^chapter\s+\w+$/i.test(chapter.title)
-          ? chapter.title
-          : `Chapter ${chapterIndex + 1} of ${chapters.length} · ${chapter.title}`);
+      : chapter?.title;
 
   const goBack = () => {
     if (!isStory) seekTo(getPreviousChapterStart(chapters, position));
@@ -442,6 +440,11 @@ const Playback = ({
           )}
           <h2 css={styles.title}>{title}</h2>
           {author && <div css={[styles.author, shared.ellipsis]}>{author}</div>}
+          {(partLabel || loading) && (
+            <div css={[styles.chapter, shared.ellipsis]}>
+              {partLabel || "\u00a0"}
+            </div>
+          )}
           {(chapter || isLoadingBook) && (
             <>
               <div
@@ -459,14 +462,14 @@ const Playback = ({
               </div>
               <div css={styles.bookTimes}>
                 <span>{formatTrackTime(position, duration >= 3600)}</span>
-                <span>{formatTrackTime(duration - position)} left in book</span>
+                {chapter && (
+                  <span>
+                    Chapter {chapterIndex + 1} of {chapters.length}
+                  </span>
+                )}
+                <span>{formatTrackTime(duration - position)} left</span>
               </div>
             </>
-          )}
-          {(chapterLabel || loading) && (
-            <div css={[styles.chapter, shared.ellipsis]}>
-              {chapterLabel || "\u00a0"}
-            </div>
           )}
         </div>
       </div>

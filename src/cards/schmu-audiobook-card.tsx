@@ -1,4 +1,5 @@
 import { AudiobookCard } from "@components";
+import { CARD_CONNECTED_EVENT } from "@constants";
 import { AudiobookCardConfig, HomeAssistant, MediaPlayerEntity } from "@types";
 import { CardWrapper } from "@wrappers";
 import { FC } from "preact/compat";
@@ -16,6 +17,10 @@ const getTimerIds = (config: AudiobookCardConfig) =>
 
 class SchmuAudiobookCardWrapper extends CardWrapper<AudiobookCardConfig> {
   Card: FC<{ className?: string }> = AudiobookCard;
+
+  connectedCallback() {
+    this.dispatchEvent(new Event(CARD_CONNECTED_EVENT));
+  }
 
   shouldUpdate = (
     prevHass: HomeAssistant | null,

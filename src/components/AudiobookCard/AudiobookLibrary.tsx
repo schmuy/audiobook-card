@@ -29,6 +29,7 @@ import {
 } from "./types";
 import { useAudiobookLibrary } from "./useAudiobookLibrary";
 import { useAudiobookSummaries } from "./useAudiobookSummaries";
+import { useOnShown } from "./useOnShown";
 
 type Shelf = { id: AudiobookShelf; label: string; icon: string };
 
@@ -370,10 +371,12 @@ export const AudiobookLibrary = ({
   const scrollTops = useRef(new Map<string, number>());
   const hasTiles = tiles.length > 0;
   const isVisible = !!size.width;
-  useLayoutEffect(() => {
+  const restoreScroll = () => {
     if (!scrollerRef.current || !isVisible) return;
     scrollerRef.current.scrollTop = scrollTops.current.get(scrollKey) ?? 0;
-  }, [scrollKey, hasTiles, isVisible]);
+  };
+  useLayoutEffect(restoreScroll, [scrollKey, hasTiles, isVisible]);
+  useOnShown(restoreScroll);
 
   const getEmptyMessage = () => {
     if (needle) return `Nothing matches "${search.trim()}".`;
