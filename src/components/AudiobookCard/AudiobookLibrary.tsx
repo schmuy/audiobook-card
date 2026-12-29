@@ -9,13 +9,17 @@ import {
   AUDIOBOOK_GRID_GAP,
   cleanAudiobookTitle,
   getAudiobookGrid,
+  getAudiobookList,
   getHasMassCommands,
   groupAudiobookAuthors,
   groupAudiobookSeries,
+  parseSeasonName,
+  sortSeasons,
 } from "@utils";
 import { AudiobookTile, AudiobookTileProps } from "./AudiobookTile";
 import { ContinueEntry, ContinueListening } from "./ContinueListening";
 import { colors, shared, TOUCH } from "./palette";
+import { readStored, writeStored } from "./storage";
 import {
   AudiobookItem,
   AudiobookSelection,
@@ -31,7 +35,7 @@ const shelves: Shelf[] = [
   { id: "all", label: "All", icon: "mdi:book-multiple" },
   { id: "continue", label: "Continue", icon: "mdi:book-open-variant" },
   { id: "recent", label: "Recent", icon: "mdi:clock-outline" },
-  { id: "favorites", label: "Favourites", icon: "mdi:heart-outline" },
+  { id: "favorites", label: "Favourites", icon: "mdi:star" },
   { id: "most_played", label: "Most played", icon: "mdi:chart-bar" },
 ];
 
@@ -39,6 +43,7 @@ const views: { id: AudiobookView; label: string }[] = [
   { id: "books", label: "Books" },
   { id: "series", label: "Series" },
   { id: "authors", label: "Authors" },
+  { id: "stories", label: "Stories" },
 ];
 
 /** Search and tabs side by side, and room for the continue strip */
@@ -46,6 +51,7 @@ const WIDE_LIBRARY_WIDTH = 600;
 /** A shorter card needs its height for the covers */
 const STRIP_MIN_HEIGHT = 560;
 const STRIP_ITEM_WIDTH = 215;
+const LAYOUT_KEY = "layout";
 
 const styles = {
   root: css({
@@ -63,9 +69,12 @@ const styles = {
     flexShrink: 0,
   }),
   topWide: css({ flexDirection: "row" }),
+  searchRow: css({ display: "flex", flex: 1, gap: 8, minWidth: 0 }),
+  layout: css({ borderRadius: 16 }),
   search: css({
     position: "relative",
     flex: 1,
+    minWidth: 0,
     "& input": {
       boxSizing: "border-box",
       height: TOUCH,
@@ -96,14 +105,14 @@ const styles = {
   tab: css({
     flex: 1,
     height: TOUCH,
-    padding: "0 18px",
+    padding: "0 8px",
     borderRadius: 16,
     // The gap around the selected tab belongs to its touch area
     border: "4px solid transparent",
     backgroundClip: "padding-box",
     backgroundColor: "transparent",
     fontWeight: 600,
-    fontSize: 15,
+    fontSize: 14,
   }),
   tabSelected: css({
     backgroundColor: colors.accent,
@@ -118,6 +127,7 @@ const styles = {
     "&::-webkit-scrollbar": { display: "none" },
   }),
   chip: css({ flexShrink: 0, padding: "0 16px" }),
+  chipIcon: css({ width: TOUCH, padding: 0 }),
   groupHeader: css({
     display: "flex",
     alignItems: "center",
@@ -201,6 +211,7 @@ export const AudiobookLibrary = ({
   const [view, setView] = useState<AudiobookView>("books");
   const [shelf, setShelf] = useState<AudiobookShelf>("all");
   const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [isList, setIsList] = useState(() => readStored(LAYOUT_KEY) === "list");
   const [query, setQuery] = useState("");
   // The first book shown, so a resize keeps the place in the list
   const [offset, setOffset] = useState(0);
@@ -211,7 +222,7 @@ export const AudiobookLibrary = ({
   // Keep the last size while hidden, when everything measures 0
   const lastGridSize = useRef(gridSize);
   if (gridSize.width) lastGridSize.current = gridSize;
-  const grid = getAudiobookGrid(
+  const grid = (isList ? getAudiobookList : getAudiobookGrid)(
     lastGridSize.current.width,
     lastGridSize.current.height
   );
@@ -220,20 +231,26 @@ export const AudiobookLibrary = ({
   const whole = useAudiobookLibrary("all", "");
   // Series, authors and progress are worked out from the whole library
   const isFiltered = isBooksView && shelf !== "continue";
-  const { items, loading, error, reload } = useAudiobookLibrary(
+  const books = useAudiobookLibrary(
     isFiltered ? shelf : "all",
     isFiltered ? search : ""
   );
+  const { items } = books;
+  const podcasts = useAudiobookLibrary("all", "", "podcast");
+  const seasons = useMemo(() => sortSeasons(podcasts.items), [podcasts.items]);
+  const { loading, error, reload } = view === "stories" ? podcasts : books;
   reloadRef.current = reload;
 
   const { byUri, inProgress } = useAudiobookSummaries(progressKey);
   const hasAuthors = getHasMassCommands();
+  // Only that integration knows the stories in a season
+  const hasStories = hasAuthors && seasons.length > 0;
   const needle = search.trim().toLowerCase();
 
   const continueEntries = useMemo(() => {
-    const books = new Map(whole.items.map(b => [b.uri, b]));
+    const byBookUri = new Map(whole.items.map(b => [b.uri, b]));
     return inProgress.flatMap((summary): ContinueEntry[] => {
-      const book = books.get(summary.uri);
+      const book = byBookUri.get(summary.uri);
       return book ? [{ book, summary }] : [];
     });
   }, [whole.items, inProgress]);
@@ -303,6 +320,20 @@ export const AudiobookLibrary = ({
         toBookTile(item, shelf === "most_played" ? `#${index + 1}` : undefined)
       );
     }
+    if (view === "stories") {
+      return seasons
+        .filter(({ name }) => name.toLowerCase().includes(needle))
+        .map(item => {
+          const { number, title } = parseSeasonName(item.name);
+          return {
+            key: item.uri,
+            title,
+            image: item.image,
+            badge: number,
+            onClick: () => onSelect({ book: item, isSeason: true }),
+          };
+        });
+    }
     if (currentGroup) {
       const isSeries = view === "series";
       return currentGroup.entries.map(({ book, number }) =>
@@ -345,6 +376,7 @@ export const AudiobookLibrary = ({
     if (needle) return `Nothing matches "${search.trim()}".`;
     if (view === "series") return "No series found.";
     if (view === "authors") return "No authors found.";
+    if (view === "stories") return "No stories found.";
     switch (shelf) {
       case "continue":
         return "No books are part-way through.";
@@ -353,7 +385,7 @@ export const AudiobookLibrary = ({
         return "Nothing has been played yet.";
       case "favorites":
         return getHasMassCommands()
-          ? "No favourites yet. Open a book and tap the heart."
+          ? "No favourites yet. Open a book and tap the star."
           : "No favourites yet. Add them in Music Assistant.";
       default:
         return "There are no audiobooks in Music Assistant yet.";
@@ -395,12 +427,23 @@ export const AudiobookLibrary = ({
           }}
         >
           {visible.map(({ key, ...tile }) => (
-            <AudiobookTile key={key} {...tile} coverSize={grid.coverSize} />
+            <AudiobookTile
+              key={key}
+              {...tile}
+              coverSize={grid.coverSize}
+              isRow={isList}
+            />
           ))}
         </div>
       </div>
     );
   };
+
+  const toggleLayout = () => {
+    setIsList(!isList);
+    writeStored(LAYOUT_KEY, isList ? "grid" : "list");
+  };
+  const layoutLabel = isList ? "Show as thumbnails" : "Show as a list";
 
   const renderPageButton = (label: string, icon: string, target: number) => (
     <button
@@ -418,22 +461,44 @@ export const AudiobookLibrary = ({
     <div css={styles.root} ref={sizeRef}>
       {header}
       <div css={[styles.top, isWide && styles.topWide]}>
-        <div css={styles.search}>
-          <Icon size="small" icon="mdi:magnify" css={styles.searchIcon} />
-          <Input
-            placeholder={isBooksView ? "Search audiobooks" : `Search ${view}`}
-            value={query}
-            onChange={value => {
-              setQuery(value);
-              setOpenGroup(null);
-              setOffset(0);
-            }}
-            loading={loading}
-          />
+        <div css={styles.searchRow}>
+          <div css={styles.search}>
+            <Icon size="small" icon="mdi:magnify" css={styles.searchIcon} />
+            <Input
+              placeholder={
+                isBooksView
+                  ? "Search audiobooks"
+                  : `Search ${view === "stories" ? "seasons" : view}`
+              }
+              value={query}
+              onChange={value => {
+                setQuery(value);
+                setOpenGroup(null);
+                setOffset(0);
+              }}
+              loading={loading}
+            />
+          </div>
+          <button
+            type="button"
+            css={[shared.button, shared.pill, styles.round, styles.layout]}
+            aria-label={layoutLabel}
+            title={layoutLabel}
+            onClick={toggleLayout}
+          >
+            <Icon
+              size="small"
+              icon={isList ? "mdi:view-grid" : "mdi:view-list"}
+            />
+          </button>
         </div>
         <div css={styles.tabs}>
           {views
-            .filter(v => v.id !== "authors" || hasAuthors)
+            .filter(
+              v =>
+                (v.id !== "authors" || hasAuthors) &&
+                (v.id !== "stories" || hasStories || view === "stories")
+            )
             .map(v => (
               <button
                 key={v.id}
@@ -468,10 +533,13 @@ export const AudiobookLibrary = ({
               key={s.id}
               type="button"
               aria-pressed={shelf === s.id}
+              aria-label={s.label}
+              title={s.id === "favorites" ? s.label : undefined}
               css={[
                 shared.button,
                 shared.pill,
                 styles.chip,
+                s.id === "favorites" && styles.chipIcon,
                 shelf === s.id && shared.selected,
               ]}
               onClick={() => {
@@ -479,10 +547,16 @@ export const AudiobookLibrary = ({
                 setOffset(0);
               }}
             >
-              {isWide && s.id !== "all" && (
-                <Icon size="x-small" icon={s.icon} />
+              {s.id === "favorites" ? (
+                <Icon size="small" icon={s.icon} />
+              ) : (
+                <>
+                  {isWide && s.id !== "all" && (
+                    <Icon size="x-small" icon={s.icon} />
+                  )}
+                  {s.label}
+                </>
               )}
-              {s.label}
             </button>
           ))}
         </div>

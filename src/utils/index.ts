@@ -37,6 +37,7 @@ export * from "./playAudiobook";
 export * from "./audiobookChapters";
 export * from "./getErrorMessage";
 export * from "./audiobookInfo";
+export * from "./audiobookStories";
 export * from "./getConfigEntryId";
 export * from "./getAudiobookCardForm";
 export * from "./getAudiobookGrid";

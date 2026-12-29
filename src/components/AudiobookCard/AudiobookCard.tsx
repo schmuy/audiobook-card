@@ -2,6 +2,7 @@ import { css } from "@emotion/react";
 import {
   useCallback,
   useContext,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -10,7 +11,12 @@ import { useMeasure } from "@uidotdev/usehooks";
 import { CardContext } from "@components/CardContext";
 import { theme } from "@constants";
 import { AudiobookCardConfig, MediaPlayerEntity } from "@types";
-import { getHass, getLoadedAudiobookUri, isDarkMode } from "@utils";
+import {
+  getHass,
+  getIsAudiobookPlaying,
+  getLoadedAudiobookUri,
+  isDarkMode,
+} from "@utils";
 import { AudiobookDetail } from "./AudiobookDetail";
 import { AudiobookLibrary } from "./AudiobookLibrary";
 import { MiniPlayer } from "./MiniPlayer";
@@ -18,6 +24,7 @@ import { NowPlaying } from "./NowPlaying";
 import { colors, palettes } from "./palette";
 import { getPlayerName, PlayerPicker } from "./PlayerPicker";
 import { AudiobookSelection } from "./types";
+import { SeasonDetail } from "./SeasonDetail";
 import { useTargetPlayer } from "./useTargetPlayer";
 
 const WIDE_CARD_WIDTH = 600;
@@ -46,6 +53,8 @@ const styles = {
   hidden: css({ display: "none" }),
   side: css({
     flex: "0 0 42%",
+    // Or a long title would widen it, and squeeze the library
+    minWidth: 0,
     maxWidth: 560,
     boxSizing: "border-box",
     minHeight: 0,
@@ -80,6 +89,8 @@ export const AudiobookCard = () => {
   const [sizeRef, { width }] = useMeasure<HTMLDivElement>();
   const [selection, setSelection] = useState<AudiobookSelection | null>(null);
   const [isNowPlaying, setIsNowPlaying] = useState(false);
+  const [isAutoOpened, setIsAutoOpened] = useState(false);
+  const hasPickedView = useRef(false);
   const reloadRef = useRef<(() => void) | null>(null);
   const isWide = (width ?? 0) >= WIDE_CARD_WIDTH;
   const isSplit = (width ?? 0) >= SPLIT_CARD_WIDTH;
@@ -116,31 +127,61 @@ export const AudiobookCard = () => {
     )
     .join();
 
+  // Without room for both, start on the player when a book is playing. Only
+  // once: after that the choice of view is the user's.
+  useLayoutEffect(() => {
+    if (!width || hasPickedView.current) return;
+    hasPickedView.current = true;
+    if (isSplit) return;
+    const playing = [targetPlayer, ...playerIds].find(id =>
+      getIsAudiobookPlaying(states[id])
+    );
+    if (!playing) return;
+    setTargetPlayer(playing, false);
+    setIsAutoOpened(true);
+    setIsNowPlaying(true);
+  }, [width, isSplit, targetPlayer, playerIds, states, setTargetPlayer]);
+
   const closeSelection = useCallback(() => setSelection(null), []);
-  const closeNowPlaying = useCallback(() => setIsNowPlaying(false), []);
+  const closeNowPlaying = useCallback(() => {
+    setIsNowPlaying(false);
+    setIsAutoOpened(false);
+  }, []);
   const pickerProps = { players, onChange: setTargetPlayer };
 
-  const detail = selection && (
-    <AudiobookDetail
-      key={selection.book.uri}
-      selection={selection}
-      isWide={isWide && !isSplit}
-      isBesideLibrary={isSplit}
-      onBack={closeSelection}
-      onFavoriteChange={() => reloadRef.current?.()}
-      onPlaying={() => {
-        setSelection(null);
-        setIsNowPlaying(true);
-      }}
-      targetPlayer={targetPlayer}
-      {...pickerProps}
-    />
-  );
+  const detailProps = {
+    isBesideLibrary: isSplit,
+    onBack: closeSelection,
+    onPlaying: () => {
+      setSelection(null);
+      setIsNowPlaying(true);
+    },
+    targetPlayer,
+    ...pickerProps,
+  };
+  const detail =
+    selection &&
+    (selection.isSeason ? (
+      <SeasonDetail
+        key={selection.book.uri}
+        selection={selection}
+        {...detailProps}
+      />
+    ) : (
+      <AudiobookDetail
+        key={selection.book.uri}
+        selection={selection}
+        isWide={isWide && !isSplit}
+        onFavoriteChange={() => reloadRef.current?.()}
+        {...detailProps}
+      />
+    ));
   const isPlayerOpen = isSplit || isNowPlaying;
   const nowPlaying = !detail && isPlayerOpen && (
     <NowPlaying
       isWide={isWide}
       onBack={isSplit ? undefined : closeNowPlaying}
+      shouldFocus={!isAutoOpened}
       value={targetPlayer}
       {...pickerProps}
     />

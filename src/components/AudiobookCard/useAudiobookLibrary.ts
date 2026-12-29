@@ -47,7 +47,11 @@ const shelfQuery = (
   }
 };
 
-export const useAudiobookLibrary = (shelf: AudiobookShelf, search: string) => {
+export const useAudiobookLibrary = (
+  shelf: AudiobookShelf,
+  search: string,
+  mediaType: "audiobook" | "podcast" = "audiobook"
+) => {
   const {
     entryId: configEntryId,
     error: entryError,
@@ -63,7 +67,7 @@ export const useAudiobookLibrary = (shelf: AudiobookShelf, search: string) => {
             service: "get_library",
             service_data: {
               config_entry_id: configEntryId,
-              media_type: "audiobook",
+              media_type: mediaType,
               limit: 200,
               ...shelfQuery(shelf),
               ...(search ? { search } : {}),
@@ -71,7 +75,7 @@ export const useAudiobookLibrary = (shelf: AudiobookShelf, search: string) => {
             return_response: true,
           }
         : null,
-    [configEntryId, shelf, search]
+    [configEntryId, shelf, search, mediaType]
   );
 
   // A stable object keeps `refetch` stable, and with it the retry timer

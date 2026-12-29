@@ -43,7 +43,7 @@ type MassAudiobook = {
 export const getHasMassCommands = () =>
   !!getHass().services?.[DOMAIN]?.send_command;
 
-const sendMassCommand = async <T>(
+export const sendMassCommand = async <T>(
   command: string,
   data: Record<string, unknown>
 ): Promise<T | undefined> => {

@@ -1,5 +1,6 @@
 import { css } from "@emotion/react";
 import { Icon } from "@components";
+import { theme } from "@constants";
 import { getHass } from "@utils";
 import { colors, shared, TOUCH } from "./palette";
 import { AudiobookPlayer } from "./types";
@@ -10,6 +11,20 @@ const MAX_BUTTONS = 3;
 const styles = {
   buttons: css({ display: "flex", gap: 8, flex: 1, minWidth: 0 }),
   button: css({ flex: 1, minWidth: 0, padding: "0 12px" }),
+  label: css({
+    display: "flex",
+    flexDirection: "column",
+    minWidth: 0,
+    lineHeight: "18px",
+  }),
+  status: css({
+    fontSize: 12,
+    fontWeight: 500,
+    lineHeight: "15px",
+    color: theme.colors.onCardMuted,
+  }),
+  statusPlaying: css({ color: colors.accentText }),
+  statusSelected: css({ color: "inherit" }),
   menu: css({ position: "relative", minWidth: 0, display: "flex" }),
   menuFull: css({ flex: 1 }),
   icon: css({
@@ -36,13 +51,21 @@ const styles = {
     borderRadius: 26,
     background: colors.surface,
     fontWeight: 600,
-    fontSize: 15,
+    fontSize: 14,
     "& option": { background: colors.surface, color: "inherit" },
   }),
 };
 
 export const getPlayerName = ({ entity, name }: AudiobookPlayer) =>
   name ?? getHass().states[entity]?.attributes?.friendly_name ?? entity;
+
+/** Of anything on the player, not only audiobooks */
+const getStatus = ({ entity }: AudiobookPlayer) => {
+  const state = getHass().states[entity]?.state;
+  if (state === "playing" || state === "buffering") return "Playing";
+  if (state === "paused") return "Paused";
+  return !state || state === "unavailable" ? "Unavailable" : "Not playing";
+};
 
 export type PlayerPickerProps = {
   players: AudiobookPlayer[];
@@ -65,6 +88,7 @@ export const PlayerPicker = ({
     <div css={styles.buttons} role="group" aria-label="Player">
       {players.map(p => {
         const isSelected = p.entity === value;
+        const status = getStatus(p);
         return (
           <button
             key={p.entity}
@@ -80,7 +104,19 @@ export const PlayerPicker = ({
             onClick={() => onChange(p.entity)}
           >
             {isSelected && <Icon size="x-small" icon="mdi:speaker" />}
-            <span css={shared.ellipsis}>{getPlayerName(p)}</span>
+            <span css={styles.label}>
+              <span css={shared.ellipsis}>{getPlayerName(p)}</span>
+              <span
+                css={[
+                  shared.ellipsis,
+                  styles.status,
+                  status === "Playing" && styles.statusPlaying,
+                  isSelected && styles.statusSelected,
+                ]}
+              >
+                {status}
+              </span>
+            </span>
           </button>
         );
       })}
@@ -101,7 +137,7 @@ export const PlayerPicker = ({
       >
         {players.map(p => (
           <option key={p.entity} value={p.entity}>
-            {getPlayerName(p)}
+            {`${getPlayerName(p)} · ${getStatus(p)}`}
           </option>
         ))}
       </select>

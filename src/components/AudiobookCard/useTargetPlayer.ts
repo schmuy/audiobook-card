@@ -1,31 +1,19 @@
 import { useCallback, useState } from "preact/hooks";
+import { readStored, writeStored } from "./storage";
 
-const STORAGE_KEY = "schmu-audiobook-card:player";
-
-// Storage can be blocked, e.g. in private windows; the picker still works
-const readStored = () => {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-};
+const STORAGE_KEY = "player";
 
 /** The chosen player, remembered on this device */
 export const useTargetPlayer = (players: string[], defaultPlayer: string) => {
-  const [selected, setSelected] = useState(readStored);
+  const [selected, setSelected] = useState(() => readStored(STORAGE_KEY));
 
   const target =
     [selected, defaultPlayer].find(id => !!id && players.includes(id)) ??
     players[0];
 
-  const setTarget = useCallback((entityId: string) => {
+  const setTarget = useCallback((entityId: string, isRemembered = true) => {
     setSelected(entityId);
-    try {
-      localStorage.setItem(STORAGE_KEY, entityId);
-    } catch {
-      // Not remembered, but still used for now
-    }
+    if (isRemembered) writeStored(STORAGE_KEY, entityId);
   }, []);
 
   return [target, setTarget] as const;

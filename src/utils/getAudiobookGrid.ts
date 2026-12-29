@@ -9,6 +9,31 @@ const NARROW_GRID_WIDTH = 300;
 /** Rows shown when nothing limits the card's height */
 const AUTO_ROWS = 2;
 
+const LIST_ROW_HEIGHT = 56;
+const LIST_COLUMN_WIDTH = 300;
+
+/** Rows with a small cover, in the same space as the grid */
+export const getAudiobookList = (
+  width: number | null,
+  height: number | null
+) => {
+  const gap = AUDIOBOOK_GRID_GAP;
+  const { autoHeight } = getAudiobookGrid(width, null);
+  return {
+    columns: Math.max(
+      1,
+      Math.floor(((width || 0) + gap) / (LIST_COLUMN_WIDTH + gap))
+    ),
+    rows: Math.max(
+      1,
+      Math.floor(((height || autoHeight) + gap) / (LIST_ROW_HEIGHT + gap))
+    ),
+    coverSize: LIST_ROW_HEIGHT,
+    /** The same as the grid's, so switching doesn't resize the card */
+    autoHeight,
+  };
+};
+
 /** Fits as many covers as the space allows, so a bigger card shows more */
 export const getAudiobookGrid = (
   width: number | null,

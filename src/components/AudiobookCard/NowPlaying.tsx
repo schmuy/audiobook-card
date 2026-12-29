@@ -5,6 +5,7 @@ import { theme } from "@constants";
 import { MediaPlayerEntity } from "@types";
 import {
   cleanAudiobookTitle,
+  cleanStoryTitle,
   computeTrackPosition,
   formatTrackTime,
   getCurrentChapterIndex,
@@ -14,18 +15,30 @@ import {
   getLoadedAudiobookUri,
   getNextChapterStart,
   getPreviousChapterStart,
+  getStoryIndex,
+  isStoryUri,
+  parseSeasonName,
+  playAudiobook,
   setVolume,
   toggleAudiobook,
 } from "@utils";
 import { AudiobookCover } from "./AudiobookCover";
 import { ChapterList } from "./ChapterList";
+import { itemListSpace } from "./ItemList";
 import { colors, shared } from "./palette";
 import { getPlayerName, PlayerPicker, PlayerPickerProps } from "./PlayerPicker";
 import { RangeSlider } from "./RangeSlider";
 import { SleepTimer } from "./SleepTimer";
+import { StoryList } from "./StoryList";
 import { useAudiobookInfo } from "./useAudiobookInfo";
+import { useAudiobookSeason } from "./useAudiobookSeason";
 
 const SKIP_SECONDS = 30;
+// Further in than this, Previous goes back to the start of the story
+const RESTART_THRESHOLD = 4;
+// Dragging to the end of a chapter stays in it: the next one counts from a
+// second before its start
+const CHAPTER_END_MARGIN = 2;
 // How long to trust a seek before the player reports its new position
 const SEEK_TIMEOUT = 5000;
 
@@ -56,14 +69,18 @@ const styles = {
     textAlign: "center",
   }),
   cover: css({
-    height: 204,
+    height: 120,
     aspectRatio: "1",
-    flex: "0 1 204px",
+    flex: "0 1 120px",
     minHeight: 56,
   }),
-  text: css({ flexShrink: 0, minWidth: 0, maxWidth: "100%" }),
+  text: css({ flexShrink: 0, minWidth: 0, width: "100%" }),
   bookBeside: css({
     flexDirection: "row",
+    // Keeps the title in place, however many lines there are
+    alignItems: "flex-start",
+    // Room for a title of two lines, so a shorter one doesn't move the rest
+    minHeight: 154,
     flexShrink: 0,
     gap: 16,
     textAlign: "left",
@@ -82,6 +99,26 @@ const styles = {
   }),
   author: css({ color: theme.colors.onCardMuted, marginTop: 2 }),
   chapter: css({ color: colors.accentText, fontWeight: 600, marginTop: 2 }),
+  // Outlined and without a handle, to set it apart from the sliders
+  bookBar: css({
+    height: 9,
+    marginTop: 6,
+    boxSizing: "border-box",
+    border: "1.5px solid currentColor",
+    borderRadius: 5,
+    overflow: "hidden",
+    color: colors.outline,
+  }),
+  bookBarFill: css({ height: "100%", background: "currentColor" }),
+  bookTimes: css({
+    display: "flex",
+    justifyContent: "space-between",
+    marginTop: 3,
+    color: theme.colors.onCardMuted,
+    fontSize: 12,
+    lineHeight: "16px",
+    fontVariantNumeric: "tabular-nums",
+  }),
   times: css({
     display: "flex",
     justifyContent: "space-between",
@@ -98,6 +135,11 @@ const styles = {
     minHeight: 120,
     textAlign: "center",
     color: theme.colors.onCardMuted,
+  }),
+  loading: css({
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
   }),
   fixed: css({ flexShrink: 0 }),
   controls: css({
@@ -133,11 +175,14 @@ export type NowPlayingProps = {
   isWide: boolean;
   /** Left out when the library is visible next to the player */
   onBack?: () => void;
+  /** Off when nobody opened it, so the dashboard doesn't scroll to it */
+  shouldFocus: boolean;
 } & PlayerPickerProps;
 
 export const NowPlaying = ({
   isWide,
   onBack,
+  shouldFocus,
   players,
   value: entityId,
   onChange,
@@ -146,7 +191,10 @@ export const NowPlaying = ({
   const uri = getLoadedAudiobookUri(player);
   const backRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => backRef.current?.focus(), []);
+  useEffect(() => {
+    if (shouldFocus) backRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when it opens
+  }, []);
 
   // On the document, because disabling a focused button drops its focus
   useEffect(() => {
@@ -222,17 +270,32 @@ const Playback = ({
   playerName,
   sleepTimer,
 }: PlaybackProps) => {
-  const { info, loading, error: infoError } = useAudiobookInfo(uri);
+  const isStory = isStoryUri(uri);
+  const bookInfo = useAudiobookInfo(isStory ? null : uri);
+  const seasonInfo = useAudiobookSeason(isStory ? uri : null);
+  const { loading, error: infoError } = isStory ? seasonInfo : bookInfo;
+  const { info } = bookInfo;
+  const { season } = seasonInfo;
   const chapters = info?.chapters ?? [];
+  const stories = season?.stories ?? [];
+  const storyIndex = getStoryIndex(stories, uri);
+  // Most books have chapters, so leave room for them until we know
+  const hasSteps = loading || chapters.length > 0 || storyIndex >= 0;
   const [error, setError] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
-  const [dragPosition, setDragPosition] = useState<number | null>(null);
+  const [drag, setDrag] = useState<{
+    position: number;
+    chapterIndex: number;
+  } | null>(null);
   const [seek, setSeek] = useState<Seek | null>(null);
   const [, setTick] = useState(0);
 
   const isActive = getIsAudiobookActive(player, uri);
   const isPlaying = isActive && player.state !== "paused";
-  const { title } = cleanAudiobookTitle(player.attributes.media_title ?? "");
+  const name = player.attributes.media_title ?? "";
+  const title = isStory
+    ? cleanStoryTitle(name)
+    : cleanAudiobookTitle(name).title;
   const updatedAt = player.attributes.media_position_updated_at;
 
   useEffect(() => {
@@ -251,8 +314,10 @@ const Playback = ({
   };
 
   const duration = player.attributes.media_duration ?? 0;
-  const position = Math.min(dragPosition ?? getPosition(), duration);
-  const chapterIndex = getCurrentChapterIndex(chapters, position);
+  const position = Math.min(drag?.position ?? getPosition(), duration);
+  // The slider keeps its chapter while dragging, even right at the end of it
+  const chapterIndex =
+    drag?.chapterIndex ?? getCurrentChapterIndex(chapters, position);
   const nextStart = getNextChapterStart(chapters, position);
 
   const run = async (action: () => Promise<unknown>) => {
@@ -287,15 +352,41 @@ const Playback = ({
       }
     });
 
+  const playStory = (index: number) =>
+    run(async () => {
+      setIsStarting(true);
+      try {
+        await playAudiobook({ entityId, uri: stories[index].uri, stories });
+      } finally {
+        setIsStarting(false);
+      }
+    });
+
   const canSeek = isActive && duration > 0;
-  const author = info?.author ?? player.attributes.media_artist;
+  const author = season
+    ? parseSeasonName(season.name).title
+    : (info?.author ?? player.attributes.media_artist);
   const chapter = chapters[chapterIndex];
+  // The slider covers the chapter, or the whole book or story without them
+  const start = chapter?.start ?? 0;
+  const length = (chapter?.end ?? duration) - start;
+  const elapsed = Math.max(0, Math.min(position - start, length));
+  // Not the whole book first, only to jump to the chapter once we know it
+  const isLoadingBook = loading && !isStory;
   // "Chapter 11 of 16 · Chapter 10" would only confuse
   const chapterLabel =
-    chapter &&
-    (/^chapter\s+\w+$/i.test(chapter.title)
-      ? chapter.title
-      : `Chapter ${chapterIndex + 1} of ${chapters.length} · ${chapter.title}`);
+    storyIndex >= 0
+      ? `Story ${storyIndex + 1} of ${stories.length}`
+      : chapter &&
+        (/^chapter\s+\w+$/i.test(chapter.title)
+          ? chapter.title
+          : `Chapter ${chapterIndex + 1} of ${chapters.length} · ${chapter.title}`);
+
+  const goBack = () => {
+    if (!isStory) seekTo(getPreviousChapterStart(chapters, position));
+    else if (position > RESTART_THRESHOLD || storyIndex === 0) seekTo(0);
+    else playStory(storyIndex - 1);
+  };
 
   const renderControl = (
     label: string,
@@ -345,31 +436,74 @@ const Playback = ({
           )}
           <h2 css={styles.title}>{title}</h2>
           {author && <div css={[styles.author, shared.ellipsis]}>{author}</div>}
-          {chapterLabel && (
-            <div css={[styles.chapter, shared.ellipsis]}>{chapterLabel}</div>
+          {(chapterLabel || loading) && (
+            <div css={[styles.chapter, shared.ellipsis]}>
+              {chapterLabel || "\u00a0"}
+            </div>
+          )}
+          {(chapter || isLoadingBook) && (
+            <>
+              <div
+                css={styles.bookBar}
+                role="progressbar"
+                aria-label="Whole book"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round((100 * position) / (duration || 1))}
+              >
+                <div
+                  css={styles.bookBarFill}
+                  style={{ width: `${(100 * position) / (duration || 1)}%` }}
+                />
+              </div>
+              <div css={styles.bookTimes}>
+                <span>{formatTrackTime(position, duration >= 3600)}</span>
+                <span>{formatTrackTime(duration - position)} left in book</span>
+              </div>
+            </>
           )}
         </div>
       </div>
       <div css={styles.fixed}>
         <RangeSlider
-          label="Position"
+          label={chapter ? "Position in chapter" : "Position"}
           valueText={v => formatTrackTime(v)}
-          value={position}
-          max={duration || 1}
+          value={isLoadingBook ? 0 : elapsed}
+          max={length || 1}
           color={colors.accent}
-          disabled={!canSeek}
-          onDrag={setDragPosition}
-          onCommit={seekTo}
+          disabled={!canSeek || isLoadingBook}
+          onDrag={value =>
+            setDrag(
+              value === null ? null : { position: start + value, chapterIndex }
+            )
+          }
+          onCommit={value =>
+            seekTo(
+              start +
+                (chapter
+                  ? Math.min(value, Math.max(0, length - CHAPTER_END_MARGIN))
+                  : value)
+            )
+          }
         />
         <div css={styles.times}>
-          <span>{formatTrackTime(position, duration >= 3600)}</span>
-          <span>{formatTrackTime(duration - position)} left</span>
+          {isLoadingBook ? (
+            "\u00a0"
+          ) : (
+            <>
+              <span>{formatTrackTime(elapsed, length >= 3600)}</span>
+              <span>{formatTrackTime(length - elapsed)} left</span>
+            </>
+          )}
         </div>
       </div>
       <div css={styles.controls}>
-        {chapters.length > 0 &&
-          renderControl("Previous chapter", "mdi:skip-previous", !canSeek, () =>
-            seekTo(getPreviousChapterStart(chapters, position))
+        {hasSteps &&
+          renderControl(
+            isStory ? "Previous story" : "Previous chapter",
+            "mdi:skip-previous",
+            !canSeek || loading || isStarting,
+            goBack
           )}
         {renderControl("Back 30 seconds", "mdi:rewind-30", !canSeek, () =>
           seekTo(position - SKIP_SECONDS)
@@ -398,12 +532,14 @@ const Playback = ({
           !canSeek,
           () => seekTo(position + SKIP_SECONDS)
         )}
-        {chapters.length > 0 &&
+        {hasSteps &&
           renderControl(
-            "Next chapter",
+            isStory ? "Next story" : "Next chapter",
             "mdi:skip-next",
-            !canSeek || nextStart === null,
-            () => seekTo(nextStart)
+            isStory
+              ? isStarting || storyIndex < 0 || storyIndex >= stories.length - 1
+              : !canSeek || nextStart === null,
+            () => (isStory ? playStory(storyIndex + 1) : seekTo(nextStart))
           )}
       </div>
       {sleepTimer ? (
@@ -417,7 +553,7 @@ const Playback = ({
         <div role="status" css={[styles.fixed, styles.error]}>
           {error
             ? `That did not work: ${error}`
-            : `Could not load chapters: ${infoError}`}
+            : `Could not load ${isStory ? "stories" : "chapters"}: ${infoError}`}
         </div>
       )}
       {chapters.length > 0 ? (
@@ -428,10 +564,19 @@ const Playback = ({
           isBoxed={!isWide}
           onSelect={seekTo}
         />
+      ) : stories.length > 0 ? (
+        <StoryList
+          stories={stories}
+          currentIndex={storyIndex}
+          disabled={isStarting}
+          isBoxed={!isWide}
+          onSelect={playStory}
+        />
       ) : (
-        loading && (
-          <div css={styles.message}>
-            <Spinner />
+        // Beside the library this also keeps the card's height the same
+        (loading || isWide) && (
+          <div css={[itemListSpace, styles.loading]}>
+            {loading && <Spinner />}
           </div>
         )
       )}

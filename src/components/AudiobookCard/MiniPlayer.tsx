@@ -5,15 +5,19 @@ import { theme } from "@constants";
 import { MediaPlayerEntity } from "@types";
 import {
   cleanAudiobookTitle,
+  cleanStoryTitle,
   computeTrackPosition,
   getCurrentChapterIndex,
   getErrorMessage,
   getIsAudiobookActive,
+  isStoryUri,
+  parseSeasonName,
   toggleAudiobook,
 } from "@utils";
 import { AudiobookCover } from "./AudiobookCover";
 import { colors, shared } from "./palette";
 import { useAudiobookInfo } from "./useAudiobookInfo";
+import { useAudiobookSeason } from "./useAudiobookSeason";
 
 const styles = {
   root: css({
@@ -70,13 +74,17 @@ export const MiniPlayer = ({
   uri,
   onOpen,
 }: MiniPlayerProps) => {
-  const { info } = useAudiobookInfo(uri);
+  const { info } = useAudiobookInfo(isStoryUri(uri) ? null : uri);
+  const { season } = useAudiobookSeason(isStoryUri(uri) ? uri : null);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isPlaying =
     getIsAudiobookActive(player, uri) && player.state !== "paused";
-  const { title } = cleanAudiobookTitle(player.attributes.media_title ?? "");
+  const name = player.attributes.media_title ?? "";
+  const title = isStoryUri(uri)
+    ? cleanStoryTitle(name)
+    : cleanAudiobookTitle(name).title;
   const chapters = info?.chapters ?? [];
   const position = computeTrackPosition(player)?.currentPosition ?? 0;
   const chapter = chapters[getCurrentChapterIndex(chapters, position)]?.title;
@@ -111,7 +119,12 @@ export const MiniPlayer = ({
           <div role="status" css={[styles.muted, shared.ellipsis]}>
             {error
               ? `That did not work: ${error}`
-              : [chapter ? title : null, playerName]
+              : [
+                  chapter
+                    ? title
+                    : season && parseSeasonName(season.name).title,
+                  playerName,
+                ]
                   .filter(Boolean)
                   .join(" · ")}
           </div>

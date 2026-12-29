@@ -16,7 +16,26 @@ const styles = {
     borderRadius: 12,
     textAlign: "left",
   }),
+  row: css({
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minWidth: 0,
+  }),
   cover: css({ flexShrink: 0 }),
+  coverRow: css({ borderRadius: 8 }),
+  text: css({ width: "100%", minWidth: 0 }),
+  textRow: css({ flex: 1, width: "auto" }),
+  titleRow: css({ marginTop: 0 }),
+  aside: css({
+    flexShrink: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    color: theme.colors.onCardMuted,
+    fontSize: 13,
+  }),
+  starRow: css({ display: "flex", color: colors.accentText }),
   label: css({
     position: "absolute",
     top: 6,
@@ -30,7 +49,7 @@ const styles = {
   }),
   badge: css({ left: 6 }),
   count: css({ right: 6 }),
-  heart: css({
+  star: css({
     position: "absolute",
     top: 6,
     right: 6,
@@ -98,21 +117,34 @@ export const AudiobookTile = ({
   favorite,
   progress,
   coverSize,
+  isRow,
   onClick,
-}: AudiobookTileProps & { coverSize: number }) => {
+}: AudiobookTileProps & {
+  coverSize: number;
+  /** A line in a list, as opposed to a cover with text below */
+  isRow: boolean;
+}) => {
   return (
-    <button type="button" css={[shared.button, styles.tile]} onClick={onClick}>
+    <button
+      type="button"
+      css={[shared.button, styles.tile, isRow && styles.row]}
+      onClick={onClick}
+    >
       <AudiobookCover
-        css={styles.cover}
+        css={[styles.cover, isRow && styles.coverRow]}
         style={{ width: `${coverSize}px`, height: `${coverSize}px` }}
         title={title}
         image={image}
       >
-        {badge && <span css={[styles.label, styles.badge]}>{badge}</span>}
-        {count && <span css={[styles.label, styles.count]}>{count}</span>}
-        {favorite && (
-          <span css={styles.heart}>
-            <Icon icon="mdi:heart" size="x-small" />
+        {!isRow && badge && (
+          <span css={[styles.label, styles.badge]}>{badge}</span>
+        )}
+        {!isRow && count && (
+          <span css={[styles.label, styles.count]}>{count}</span>
+        )}
+        {!isRow && favorite && (
+          <span css={styles.star}>
+            <Icon icon="mdi:star" size="x-small" />
           </span>
         )}
         {!!progress && (
@@ -124,8 +156,21 @@ export const AudiobookTile = ({
           </div>
         )}
       </AudiobookCover>
-      <div css={styles.title}>{title}</div>
-      <div css={[styles.subtitle, shared.ellipsis]}>{subtitle}</div>
+      <div css={[styles.text, isRow && styles.textRow]}>
+        <div css={[styles.title, isRow && styles.titleRow]}>{title}</div>
+        <div css={[styles.subtitle, shared.ellipsis]}>{subtitle}</div>
+      </div>
+      {isRow && (badge || count || favorite) && (
+        <div css={styles.aside}>
+          {badge}
+          {count}
+          {favorite && (
+            <span css={styles.starRow}>
+              <Icon icon="mdi:star" size="x-small" />
+            </span>
+          )}
+        </div>
+      )}
     </button>
   );
 };

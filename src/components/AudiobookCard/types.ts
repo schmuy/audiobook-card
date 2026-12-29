@@ -1,4 +1,4 @@
-export type AudiobookView = "books" | "series" | "authors";
+export type AudiobookView = "books" | "series" | "authors" | "stories";
 
 export type AudiobookShelf =
   | "all"
@@ -25,4 +25,6 @@ export type AudiobookSelection = {
   book: AudiobookItem;
   /** Series name and position, when opened from the series view */
   series?: string;
+  /** A season of short stories, in place of a book */
+  isSeason?: boolean;
 };

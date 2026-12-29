@@ -11,6 +11,7 @@ const createPalette = (c: {
   text: string;
   muted: string;
   accentText: string;
+  outline: string;
 }) =>
   css({
     "--ab-surface": c.surface,
@@ -18,6 +19,7 @@ const createPalette = (c: {
     "--ab-accent": "#f2b04c",
     "--ab-on-accent": "#17130a",
     "--ab-accent-text": c.accentText,
+    "--ab-outline": c.outline,
     "--mmpc-card": c.background,
     "--mmpc-on-card": c.text,
     "--mmpc-on-card-muted": c.muted,
@@ -40,6 +42,7 @@ export const palettes = {
     text: "#f1f3f6",
     muted: "#a0a7b1",
     accentText: "#f2b04c",
+    outline: "#c9ced6",
   }),
   light: createPalette({
     background: "#ffffff",
@@ -48,6 +51,7 @@ export const palettes = {
     text: "#171b21",
     muted: "#5a626d",
     accentText: "#8a5700",
+    outline: "#7b838e",
   }),
 };
 
@@ -58,6 +62,8 @@ export const colors = {
   onAccent: "var(--ab-on-accent)",
   /** The accent as text, dark enough to read on a light card */
   accentText: "var(--ab-accent-text)",
+  /** Progress that is only for looking at */
+  outline: "var(--ab-outline)",
 };
 
 /** Touch height: 52 px on a tablet, 44 px on a phone */
@@ -91,7 +97,7 @@ export const shared = {
     borderRadius: 26,
     background: colors.surface,
     fontWeight: 600,
-    fontSize: 15,
+    fontSize: 14,
     whiteSpace: "nowrap",
   }),
   pillRaised: css({ background: colors.raised }),

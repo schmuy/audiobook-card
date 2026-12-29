@@ -1,4 +1,4 @@
-import { getAudiobookGrid } from "./getAudiobookGrid";
+import { getAudiobookGrid, getAudiobookList } from "./getAudiobookGrid";
 
 describe("getAudiobookGrid", () => {
   it.each([
@@ -41,5 +41,32 @@ describe("getAudiobookGrid", () => {
 
   it("falls back to a phone layout before the card is measured", () => {
     expect(getAudiobookGrid(null, null)).toMatchObject({ columns: 3, rows: 2 });
+  });
+});
+
+describe("getAudiobookList", () => {
+  it.each([
+    [366, 1],
+    [592, 1],
+    [736, 2],
+    [1176, 3],
+  ])("fits a %ipx wide list with %i columns", (width, columns) => {
+    expect(getAudiobookList(width, 400).columns).toBe(columns);
+  });
+
+  it("never needs more room than there is, and always shows a row", () => {
+    expect(getAudiobookList(366, 20).rows).toBe(1);
+    for (let height = 56; height < 1400; height += 13) {
+      const { rows, coverSize } = getAudiobookList(366, height);
+      expect(rows * (coverSize + 16) - 16).toBeLessThanOrEqual(height);
+    }
+  });
+
+  it("asks for the same height as the grid", () => {
+    for (let width = 200; width < 2500; width += 7) {
+      expect(getAudiobookList(width, null).autoHeight).toBe(
+        getAudiobookGrid(width, null).autoHeight
+      );
+    }
   });
 });
